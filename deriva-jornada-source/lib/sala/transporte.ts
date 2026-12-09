@@ -52,9 +52,10 @@ async function bancoReal(): Promise<Banco> {
   const auth = au.getAuth(app)
   // participantes simulados (iframes do simulador) não podem dividir a mesma identidade anônima
   if (new URLSearchParams(window.location.search).has('auto')) await au.setPersistence(auth, au.inMemoryPersistence)
-  const caminhoDaEdicao = (caminho: string) => {
+  const caminhoDaEdicao = (caminho: string): [string, ...string[]] => {
     const [raiz, ...segmentos] = caminho.split('/')
-    return [raiz === 'salas' ? 'salasEtica' : raiz, ...segmentos] as [string, ...string[]]
+    if (raiz === 'config' && segmentos[0] === 'mestres') return ['config', 'etica-mestres']
+    return [raiz === 'salas' ? 'salasEtica' : raiz === 'casos' ? 'casosEtica' : raiz, ...segmentos] as [string, ...string[]]
   }
   const ref = (caminho: string) => fs.doc(db, ...caminhoDaEdicao(caminho))
   const ehGoogle = (u: import('firebase/auth').User | null) =>

@@ -79,12 +79,27 @@ service cloud.firestore {
     }
 
     // Edição Ética Interativa. As salas originais continuam no bloco acima.
+    function mestreEtica() {
+      return signed()
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in get(/databases/$(database)/documents/config/etica-mestres).data.emails;
+    }
+    match /config/etica-mestres {
+      allow get: if signed() && request.auth.token.email in resource.data.emails;
+      allow list, write: if false;
+    }
+    match /casosEtica/{id} {
+      allow read: if mestreEtica();
+      allow create, update: if mestreEtica() && request.resource.data.j is string && request.resource.data.j.size() < 900000;
+      allow delete: if mestreEtica();
+    }
     function salaEtica(c) { return get(/databases/$(database)/documents/salasEtica/$(c)).data; }
     function donoEtica(c) { return signed() && salaEtica(c).dono == request.auth.uid; }
     match /salasEtica/{c} {
       allow get: if signed();
       allow list: if false;
-      allow create: if mestre() && c.matches('[A-Z0-9]{5}') && request.resource.data.dono == request.auth.uid;
+      allow create: if mestreEtica() && c.matches('[A-Z0-9]{5}') && request.resource.data.dono == request.auth.uid;
       allow update: if donoEtica(c) && request.resource.data.dono == resource.data.dono;
       allow delete: if donoEtica(c);
 
