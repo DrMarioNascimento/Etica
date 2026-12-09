@@ -1,0 +1,218 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-body), 'DM Sans', system-ui, sans-serif;
+  --font-heading: var(--font-display), 'Bricolage Grotesque', system-ui, sans-serif;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-water: var(--water);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* DERIVA: azul-noite profundo, areia nos cartões de leitura, azul-acinzentado e verde-água nos destaques,
+   dourado e coral só para fogueira e alerta. Botões e cartas com volume 3D, como nos outros jogos. */
+:root {
+  color-scheme: dark;
+  --background: #0d1b2a;
+  --foreground: #f5f0e8;
+  --card: #1b263b;
+  --card-foreground: #f5f0e8;
+  --popover: #1b263b;
+  --popover-foreground: #f5f0e8;
+  --primary: #778da9;
+  --primary-foreground: #0d1b2a;
+  --secondary: #2a3b55;
+  --secondary-foreground: #f5f0e8;
+  --muted: #1f2d44;
+  --muted-foreground: #9db0c6;
+  --accent: #d4a373;
+  --accent-foreground: #1b1208;
+  --destructive: #e07a5f;
+  --border: #415a77;
+  --input: #415a77;
+  --ring: #778da9;
+  --water: #5fb8a8;
+  --sky: #778da9;
+  --boat-hull: #a67c52;
+  --boat-sail: #e0d8c3;
+  --chart-1: #778da9;
+  --chart-2: #5fb8a8;
+  --chart-3: #d4a373;
+  --edge: #060e18;
+  --raise-top: #ffffff33;
+  --radius: 0.875rem;
+}
+
+/* Cartões de leitura e decisão: areia com texto escuro. Redefine os tokens só dentro da janela. */
+.sand {
+  color-scheme: light;
+  --background: #e0d8c3;
+  --foreground: #1b263b;
+  --card: #efe9d7;
+  --card-foreground: #1b263b;
+  --popover: #e0d8c3;
+  --popover-foreground: #1b263b;
+  --primary: #2c4059;
+  --primary-foreground: #0d1b2a;
+  --secondary: #d3c9ae;
+  --secondary-foreground: #1b263b;
+  --muted: #d3c9ae;
+  --muted-foreground: #4a5568;
+  --accent: #7a4f22;
+  --destructive: #b24a2f;
+  --border: #1b263b33;
+  --input: #1b263b33;
+  --water: #1f7a6c;
+  --edge: #a99c7a;
+  --raise-top: #ffffffaa;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply bg-background;
+  }
+  body {
+    @apply text-foreground font-sans;
+    min-height: 100dvh;
+    background: transparent;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Praia à noite ao fundo, bem escurecida para não competir com o texto; estrelas discretas no alto. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -2;
+    background:
+      linear-gradient(180deg, #0d1b2aeb 0%, #0d1b2ad4 40%, #0d1b2af0 100%),
+      var(--bg-img) center bottom / cover no-repeat;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0 0 45% 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      radial-gradient(1.2px 1.2px at 22px 34px, #f5f0e8, transparent),
+      radial-gradient(1px 1px at 78px 112px, #f5f0e8cc, transparent),
+      radial-gradient(1.4px 1.4px at 140px 52px, #f5f0e8, transparent),
+      radial-gradient(1px 1px at 196px 138px, #f5f0e8aa, transparent),
+      radial-gradient(1.2px 1.2px at 250px 22px, #f5f0e8cc, transparent),
+      radial-gradient(1px 1px at 312px 96px, #f5f0e8, transparent),
+      radial-gradient(1px 1px at 52px 170px, #f5f0e888, transparent);
+    background-size: 340px 190px;
+    -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent);
+    mask-image: linear-gradient(180deg, #000 30%, transparent);
+    animation: twinkle 6s ease-in-out infinite;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.01em;
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@keyframes drift {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(1deg);
+  }
+}
+
+.animate-drift {
+  animation: drift 4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-drift,
+  body::after {
+    animation: none;
+  }
+}
+
+/* Volume 3D nas cartas, como nos outros jogos do LAB-RA: brilho no topo, borda de baixo grossa e reação ao toque */
+[class*='bg-card'] {
+  background-image: linear-gradient(180deg, #ffffff1c 0%, #ffffff06 55%, #00000014 100%);
+  border-color: var(--border);
+  box-shadow:
+    inset 0 1px 0 var(--raise-top),
+    inset 0 -2px 0 #00000030,
+    0 5px 0 var(--edge),
+    0 12px 20px #0006;
+  transition:
+    transform 0.12s,
+    box-shadow 0.12s,
+    filter 0.12s;
+}
+button[class*='bg-card'],
+[role='button'][class*='bg-card'],
+a[class*='bg-card'] {
+  cursor: pointer;
+}
+button[class*='bg-card']:hover:not(:disabled),
+[role='button'][class*='bg-card']:hover {
+  filter: brightness(1.12);
+}
+button[class*='bg-card']:active:not(:disabled),
+[role='button'][class*='bg-card']:active {
+  transform: translateY(4px);
+  box-shadow:
+    inset 0 2px 5px #00000066,
+    0 1px 0 var(--edge),
+    0 3px 6px #0005;
+}
+div[class*='bg-secondary'] {
+  background-image: linear-gradient(180deg, #ffffff18, #ffffff04);
+  box-shadow:
+    inset 0 1px 0 #ffffff2e,
+    inset 0 -2px 0 #00000038,
+    0 4px 0 var(--edge),
+    0 8px 14px #0005;
+}

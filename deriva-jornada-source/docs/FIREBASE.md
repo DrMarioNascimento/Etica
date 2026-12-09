@@ -1,0 +1,13 @@
+# Salas da edição Ética Interativa
+
+A Ética e o Lab RA usam a mesma autenticação Firebase, no projeto `deriva-32857`, mas não leem ou gravam a mesma coleção de salas. A Ética usa `salasEtica`, enquanto o Lab RA continua em `salas`. O bloqueio do professor continua usando a lista já existente de contas autorizadas. O Solo não abre conexão com o Firebase.
+
+## Liberar o modo em rede
+
+1. No console, confira que Anônimo e Google estão ativos em **Authentication**. Em **Domínios autorizados**, inclua `etica.drmarionascimento.com.br`, sem retirar os domínios existentes.
+2. No Firestore do mesmo projeto, preserve **todas** as regras em produção. Adicione o bloco da coleção `salasEtica` de `firebase/firestore.rules`, incluindo os auxiliares exclusivos dessa coleção. Não substitua as regras atuais apenas pelo arquivo do repositório: ele pode não representar as outras coleções ativas.
+3. Verifique que já existem professores autorizados em `config/mestres`, sem copiar nomes ou e-mails para o Git.
+4. Preencha `deriva-jornada/sala-config.json` (e o modelo em `public/sala-config.json` no fonte) com a configuração Web pública: `edicao: "etica"`, `apiKey`, `authDomain`, `projectId` e `appId`. Até lá, Solo está disponível e as telas de rede mostram aviso. Não coloque chaves de serviço, tokens ou informações pessoais no Git.
+5. Teste no domínio Ética login, QR, entrada, reconexão e telão. O QR abre a Ética. Um código da coleção do Lab RA não deve abrir uma sala na nova edição.
+
+Rotas: `?tripulacao=1` entrada · `?professor=1` professor · `?sala=CÓDIGO` participante · `?telao=CÓDIGO` telão · `?simulador=1` simulador de aula.
