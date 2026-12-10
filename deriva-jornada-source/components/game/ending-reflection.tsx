@@ -12,8 +12,7 @@ export function EndingReflection() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-muted-foreground text-sm leading-relaxed text-pretty">
-        Pergunta aberta e opcional: o que pesou {state.mode === 'grupo' ? 'para o grupo' : 'para você'} em cada decisão? Pode complementar a leitura da Bússola ou
-        discordar dela.
+        Escolha um episódio do Diário. O que pesou {state.mode === 'grupo' ? 'para o grupo' : 'para você'} naquela decisão? Cite um registro para sustentar sua leitura e diga o que ele não esclarece. Você pode complementar a Bússola ou discordar dela. O registro é opcional.
       </p>
       <ul className="flex flex-col gap-3">
         {state.decisions.map((d) => (

@@ -20,11 +20,15 @@ export function montar(root, render, onAction, onInput) {
     const key = ae && root.contains(ae) ? ae.dataset.key : null;
     const sel = key && "selectionStart" in ae ? [ae.selectionStart, ae.selectionEnd] : null;
     const scroll = root.scrollTop;
+    const jaNoFechamento = !!root.querySelector("[data-foco-de-entrada]");
     root.innerHTML = html;
     last = html;
     root.querySelectorAll('input[type="range"]').forEach(preencher);
     root.scrollTop = scroll;
-    if (key) {
+    const focoDaEtapa = root.querySelector("[data-foco-de-entrada]");
+    if (focoDaEtapa && !jaNoFechamento) {
+      focoDaEtapa.focus();
+    } else if (key) {
       const el = root.querySelector(`[data-key="${CSS.escape(key)}"]`);
       if (el) { el.focus({ preventScroll: true }); if (sel && el.setSelectionRange) try { el.setSelectionRange(...sel); } catch {} }
     }

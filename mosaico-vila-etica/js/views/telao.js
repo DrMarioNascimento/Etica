@@ -72,7 +72,7 @@ function topo(st, titulo, conc = []) {
     return `<span class="chip conceito" style="--c:${CATEGORIAS[v.cat]?.cor || "#a78bfa"}"><b>${esc(v.termo)}</b>${comAutor && autor ? ` · ${esc(autor)}` : ""}</span>`;
   }).join("");
   return `<div class="top"><div class="grow">${aoLado ? `<div class="fase">${esc(fase)}</div><div class="titulo-conc"><h1>${titulo}</h1>${chips}</div>` : `<div class="fase-conc"><span class="fase">${esc(fase)}</span>${chips}</div><h1>${titulo}</h1>`}</div>
-    ${p && p.total ? `<div class="conta"><b class="mono">${p.feito}/${p.total}</b><span>${p.rot}</span><div class="prog"><i style="width:${(100 * p.feito) / p.total}%"></i></div></div>` : ""}</div>${st.ano ? barra(st) : ""}`;
+    ${p && p.total ? `<div class="conta"><b class="mono">${p.feito}/${p.total}</b><span>${p.rot}</span><div class="prog"><i style="width:${(100 * p.feito) / p.total}%"></i></div></div>` : ""}</div>${st.ano && st.fase !== "fechamento" ? barra(st) : ""}`;
 }
 
 // Exemplo resolvido linha a linha: uma linha grande por vez; as anteriores ficam menores e apagadas.
@@ -582,7 +582,11 @@ function teoria(st, k) {
 function apoioPergunta(st, k) {
   const o = st.outra;
   if (k === 0) return "Primeiro 1 minuto em dupla; depois, a turma.";
-  if (k === 1 && o) return `E se fosse ${ARTIGO[o.regra]}? Mesmas decisões: patrimônio médio ${nL(o.pp ?? 0, VITORIA.patrimonioPorPessoa)} (foi ${nL(progressoMeta(st.fams, st.publico, st.mata, st.teto, "monopolio").valor, VITORIA.patrimonioPorPessoa)}), desigualdade final ${v2(o.gini)} (foi ${v2(st.historico.at(-1)?.gini ?? 0)}), meta ${o.meta ? "batida" : `não batida (${motivosMeta(o).join("; e ")})`}. É um "e se": na outra regra, vocês talvez decidissem diferente.`;
+  if (k === 1 && o) {
+    const final = Array.isArray(st.historico) ? st.historico.find(h => h?.ano === 5) : null;
+    if (!Number.isFinite(final?.gini) || !Number.isFinite(o.gini) || !Number.isFinite(o.pp) || typeof o.meta !== "boolean") return "Sem dados comparáveis para repetir a simulação com a outra regra.";
+    return `Cenário simulado: ${ARTIGO[o.regra]} nos anos 4 e 5. O modelo repete as propostas e os lances. Gini final: ${v2(final.gini)} na partida → ${v2(o.gini)} no cenário; meta ${o.meta ? "batida" : `não batida (${motivosMeta(o).join("; e ")})`}. A turma poderia decidir diferente.`;
+  }
   if (k === 4) {
     const fin = Object.values(st.final), mot = contagem(fin.map((x) => x.motivo)), nM = MOTIVOS.reduce((a, m) => a + (mot[m] || 0), 0);
     const top = MOTIVOS.slice().sort((a, b) => (mot[b] || 0) - (mot[a] || 0)).slice(0, 2);
@@ -647,24 +651,92 @@ function barrasPropostas(st) {
 }
 function guiouTurma(st) {
   const fin = Object.values(st.final);
-  if (!agregadoOk(fin.length)) return `<p class="rodape">O que guiou a turma aparece com 5 ou mais respostas.</p>`;
-  const guias = contagem(fin.map((x) => x.guia)), motivos = contagem(fin.map((x) => x.motivo));
-  const nG = GUIAS.reduce((a, g) => a + (guias[g] || 0), 0) || 1, nM = MOTIVOS.reduce((a, m) => a + (motivos[m] || 0), 0) || 1;
-  const top = MOTIVOS.slice().sort((a, b) => (motivos[b] || 0) - (motivos[a] || 0)).slice(0, 2);
+  const guias = contagem(fin.map((x) => x.guia));
+  const nG = GUIAS.reduce((a, g) => a + (guias[g] || 0), 0);
+  if (!agregadoOk(nG)) return `<p class="rodape">O que guiou a turma aparece com 5 ou mais respostas válidas.</p>`;
   // R22: barras com porcentagem (antes, contagens soltas em letra pequena)
-  return `<div class="col fech-barras" style="gap:.7cqw"><b>O que guiou a turma (Platão e Hume)</b>${GUIAS.map((g) => `<div class="barra-rot" style="grid-template-columns:11cqw 1fr 6cqw;font-size:2cqw"><span>${g}</span><div class="barra"><i style="width:${pct(guias[g] || 0, nG)}%"></i></div><b class="mono">${pct(guias[g] || 0, nG)}%</b></div>`).join("")}</div>`;   // R22: "o que mais pesou" fica ao lado, embaixo da pergunta 5
+  return `<div class="col fech-barras" style="gap:.7cqw"><b>O que guiou a turma (Platão e Hume)</b>${GUIAS.map((g) => `<div class="barra-rot" style="grid-template-columns:11cqw 1fr 6cqw;font-size:2cqw"><span>${g}</span><div class="barra"><i style="width:${pct(guias[g] || 0, nG)}%"></i></div><b class="mono">${pct(guias[g] || 0, nG)}%</b></div>`).join("")}<p class="rodape" style="margin:0">Base: ${nG} respostas válidas.</p></div>`;   // R22: "o que mais pesou" fica ao lado, embaixo da pergunta 5
+}
+
+// O desfecho coletivo é o mesmo no telão e no celular; não inclui dados privados.
+export function balancoColetivo(st) {
+  const regra = REGRAS_TXT[st.regra]?.nome;
+  const resultado = typeof st.vitoria === "boolean"
+    ? (st.vitoria ? "A vila bateu a meta coletiva" : "A vila não bateu a meta coletiva")
+    : "Resultado coletivo não registrado";
+  const ano = Number.isInteger(st.ano) && st.ano > 0 ? st.ano : null;
+  const encerramento = ano ? "Encerramento: fim do ano " + ano + "." : "Ano de encerramento não registrado.";
+  const fs = Object.values(st.fams || {});
+  const base = regra && fs.length && fs.every(f => f.membros?.length) && Number.isFinite(st.publico);
+  const mata = Number.isFinite(st.mata) && Number.isFinite(st.teto) && st.teto > 0 ? st.mata / st.teto : null;
+  const minimo = pctL(VITORIA.mataMinima);
+  const m = base ? progressoMeta(st.fams, st.publico, st.mata, st.teto, st.regra) : null;
+  const mpp = base && st.regra === "prosperidade" ? fs.reduce((s, f) => s + patrimonio(f, st.publico) / f.membros.length, 0) / fs.length : null;
+  const alvo = st.regra === "prosperidade" ? pctL(VITORIA.pobreSobreMedia) + " da média" : VITORIA.patrimonioPorPessoa + " pontos por pessoa";
+  const dinheiro = m && Number.isFinite(m.valor) && (st.regra !== "prosperidade" || mpp > 0)
+    ? (st.regra === "prosperidade" ? "Família com menor patrimônio por pessoa: " + pctL(m.valor) + " da média" : "Patrimônio médio: " + nL(m.valor, m.alvo) + " pontos por pessoa")
+    : (m && mpp === 0 ? "Média zero: proporção não calculável" : "Indicador de patrimônio indisponível");
+  const meta = regra
+    ? regra + ": " + dinheiro + " (meta: " + alvo + ")."
+    : "Regra e meta de patrimônio não registradas.";
+  return { resultado, encerramento, meta, mata: "Mata: " + (mata == null ? "sem leitura final" : pctL(mata)) + " (mínimo: " + minimo + ")." };
+}
+
+function serieFechamento(st, k) {
+  const hist = Array.isArray(st.historico) ? st.historico : [];
+  const chave = k === 2 ? "mata" : "gini";
+  const fmt = k === 2 ? pctL : v2;
+  const anos = hist.filter(h => Number.isInteger(h?.ano) && Number.isFinite(h[chave]));
+  const a = anos[0], b = anos.at(-1);
+  const medida = k === 2 ? "Mata" : "Gini do patrimônio por pessoa";
+  const evidencia = a == null ? "Sem leituras anuais registradas."
+    : a === b ? medida + " no ano " + a.ano + ": " + fmt(a[chave]) + ". Sem segunda leitura."
+    : medida + ": ano " + a.ano + " " + fmt(a[chave]) + " → ano " + b.ano + " " + fmt(b[chave]) + ".";
+  // O gráfico original supõe anos consecutivos. Em partidas parciais, mantenha só os anos que sabemos nomear.
+  // Também não deixe a função original converter Gini de renda ausente em zero no fechamento.
+  const podeGrafico = anos.length >= 2 && anos.every((h, i) => h.ano === i + 1 && Number.isFinite(h.mata) && Number.isFinite(h.gini) && Number.isFinite(h.giniRenda)) && anos.length === hist.length;
+  return { evidencia, grafico: podeGrafico ? linhaDoTempo(hist, { F: 30, alto: 240, so: k === 2 ? "mata" : "desig" }) : "" };
+}
+
+// Versão compacta para a leitura individual. Os dados são coletivos.
+export function graficosCelFechamento(st) {
+  const hist = Array.isArray(st.historico) ? st.historico : [];
+  return [["mata", "Mata restante", pctL], ["gini", "Gini do patrimônio por pessoa", v2]].map(([k, nome, fmt]) => {
+    const leituras = hist.filter(h => Number.isInteger(h?.ano) && h.ano >= 1 && h.ano <= 5 && Number.isFinite(h[k]) && h[k] >= 0 && h[k] <= 1);
+    if (!leituras.length) return '<p class="faint">' + esc(nome) + ': sem leitura registrada.</p>';
+    const primeiro = leituras[0], ultimo = leituras.at(-1), x = ano => 42 + (ano - 1) * 58, y = v => 104 - v * 80;
+    const eixos = [0, .5, 1].map(v => '<text x="37" y="' + (y(v) + 4) + '" text-anchor="end">' + esc(fmt(v)) + '</text><line x1="42" x2="274" y1="' + y(v) + '" y2="' + y(v) + '" stroke="currentColor" opacity=".22"/>').join("");
+    const pts = leituras.map(h => '<circle cx="' + x(h.ano) + '" cy="' + y(h[k]) + '" r="3" fill="currentColor"/>').join("");
+    const linhas = leituras.map((h, i) => {
+      const a = leituras[i - 1];
+      return a && h.ano === a.ano + 1 && leituras.length > 2 ? '<line x1="' + x(a.ano) + '" x2="' + x(h.ano) + '" y1="' + y(a[k]) + '" y2="' + y(h[k]) + '" stroke="currentColor" stroke-width="2.5"/>' : "";
+    }).join("");
+    const anos = Array.from({length:5}, (_,i) => '<text x="' + x(i+1) + '" y="125" text-anchor="middle">' + (i+1) + '</text>').join("");
+    const valores = leituras.map(h => 'Ano ' + h.ano + ': ' + fmt(h[k])).join(" · ");
+    return '<figure style="margin:10px 0"><figcaption><b>' + esc(nome) + '</b></figcaption>' +
+      '<svg aria-hidden="true" style="display:block;width:100%;height:auto;font:12px system-ui;fill:currentColor" viewBox="0 0 292 140">' + eixos + linhas + pts + anos + '</svg>' +
+      '<p class="faint" style="margin:0">Ano ' + primeiro.ano + (primeiro === ultimo ? ': ' + esc(fmt(primeiro[k])) + '. Sem segunda leitura.' : ' → ano ' + ultimo.ano + ': ' + esc(fmt(primeiro[k]) + ' → ' + fmt(ultimo[k])) + '.') + '</p>' +
+      '<details><summary>Valores por ano</summary><p>' + esc(valores) + '</p></details></figure>';
+  }).join("");
 }
 
 function telaoFechamento(st) {
-  const ranking = porPatrimonio(st), vz = vezes(ranking);
-  const k = st.pergunta || 0, qs = perguntasFechamento(st), apoio = apoioPergunta(st, k);
-  const fin = Object.values(st.final);
-  const guias = contagem(fin.map((x) => x.guia)), motivos = contagem(fin.map((x) => x.motivo));
-  const tam = qs[k].length + apoio.length, longa = tam > 170;
+  const k = Number.isInteger(st.pergunta) ? Math.min(4, Math.max(0, st.pergunta)) : 0, serie = serieFechamento(st, k), balan = balancoColetivo(st);
+  const reg = Array.isArray(st.historico) ? st.historico : [];
+  const leiturasValidas = reg.length >= 3 && reg.every((h, i) => h?.ano === i + 1 && [h.mata, h.gini, h.giniRenda, h.extr].every(Number.isFinite));
+  const qs = leiturasValidas ? perguntasFechamento(st) : [
+    "Com os dados que ficaram, o que dá para dizer sobre a desigualdade? Qual leitura falta?",
+    "Que informação ajudaria a comparar as duas regras neste jogo?",
+    "Que registro permitiria distinguir o quanto saiu da mata do quanto voltou?",
+    "O que mudava entre as duas propostas? Que evidência ajudaria a comparar as respostas?",
+    "Fora da vila, que recurso comum da sua profissão você acompanharia e por quê?"
+  ];
+  const apoio = apoioPergunta(st, k), tam = qs[k].length + apoio.length, longa = tam > 170;
   return topo(st, "Fechamento", CONCEITOS_FECHAMENTO[k] || []) + `<div class="grid" style="grid-template-columns:1fr 1.25fr;flex:1;min-height:0">
-    <div class="card col" style="min-height:0;gap:.7cqw;overflow:hidden"><h2 class="row" style="color:var(${st.vitoria ? "--ok" : "--warn"})">${ico(st.vitoria ? "trofeu" : "meta", "g")}${st.vitoria ? "O Mosaico Vila Ética bateu a meta!" : "O Mosaico Vila Ética não bateu a meta"}</h2>
-      ${k === 3 ? `<div class="col" style="gap:.6cqw;align-items:flex-start">${st.cartas && carta(st.cartas.pequena).carimbo ? carimbo(`${carta(st.cartas.pequena).carimbo} e corrupção`, "pq longo", `q4-${st.seed}`) : `${carimbo("Corrupção", "pq", `q4-${st.seed}`)}<span class="big" style="margin:0">as duas propostas</span>`}</div>` : `<p class="big" style="margin:0;font-size:2.1cqw">${vz.txt}</p>`}
-      <div class="linha-media">${k === 3 ? barrasPropostas(st) : k === 4 ? guiouTurma(st) : linhaDoTempo(st.historico, { F: 30, alto: 240, so: k === 2 ? "mata" : "desig" })}</div><p class="rodape teoria">De onde vem: ${esc(teoria(st, k))}</p></div>
+    <div class="card col" style="min-height:0;gap:.7cqw;overflow:hidden"><h2 class="row" style="color:var(${st.vitoria === true ? "--ok" : "--warn"})">${ico(st.vitoria === true ? "trofeu" : "meta", "g")}${balan.resultado}</h2>
+      <p class="rodape" style="margin:0">${balan.encerramento} ${balan.meta} ${balan.mata}</p>
+      ${k === 3 ? `<div class="col" style="gap:.6cqw;align-items:flex-start">${st.cartas && carta(st.cartas.pequena).carimbo ? carimbo(`${carta(st.cartas.pequena).carimbo} e corrupção`, "pq longo", `q4-${st.seed}`) : `${carimbo("Corrupção", "pq", `q4-${st.seed}`)}<span class="big" style="margin:0">as duas propostas</span>`}</div>` : k < 3 ? `<p class="rodape" style="margin:0">${serie.evidencia}</p>` : ""}
+      <div class="linha-media">${k === 3 ? barrasPropostas(st) : k === 4 ? guiouTurma(st) : serie.grafico}</div><p class="rodape teoria">De onde vem: ${esc(teoria(st, k))}</p></div>
     <div class="col" style="min-height:0"><div class="card pergunta" style="flex:1;min-height:0;overflow:hidden"><div class="temas">${TEMAS.map((t, i) => `<span class="${i === k ? "agora" : i < k ? "feito" : ""}">${t}</span>`).join("")}</div>
       <p class="pergunta-txt ${tam > 250 ? "longa longa2" : longa ? "longa" : ""}">${esc(qs[k])}</p>${apoio ? `<p class="rodape apoio">${esc(apoio)}</p>` : ""}${k === 0 ? `<div class="crono-mini">${cronometro(st, "Dupla, depois da síntese", 60, 90)}</div>` : ""}</div>
       </div></div>`;   // Ética: os conceitos da pergunta vão na linha do título
