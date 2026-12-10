@@ -1,7 +1,22 @@
 # Mosaico Vila Ética
 
-Jogo de turma (telão + celulares) em que a turma é uma vila e os grupos são famílias, com o vocabulário técnico da ética em cada momento, glossário no celular e Momento do Lazer.
+[Abrir o Mosaico Vila Ética](https://etica.drmarionascimento.com.br/mosaico-vila-etica/)
 
-Cópia de publicação trazida do repositório `lab-ra` (pasta `mosaico-vila-etica`, commit `8e92156`, 15/11/2026). A versão de projeto (documentação, testes e origens dos ícones) fica no `lab-ra`.
+Jogo formativo de Ética para turma: a sala é uma vila, os grupos são famílias e suas decisões mudam a distribuição de patrimônio, a mata e os bens coletivos. O glossário contextualiza os conceitos; o Momento do Lazer faz parte da experiência.
 
-Pasta independente, como as demais aplicações do site: fontes Sora e JetBrains Mono locais em `assets/fontes/` (licença OFL incluída), sem serviços externos.
+## Como acessar
+
+O docente conduz a sala; estudantes participam pelo celular e o telão acompanha os resultados coletivos. As telas de sala utilizam Firebase. O [simulador](https://etica.drmarionascimento.com.br/mosaico-vila-etica/simulador/) é uma entrada separada para experimentar o fluxo, não uma sala de turma já aberta.
+
+## Fechamento
+
+- **Meta coletiva:** resultado, regra econômica aplicada, indicador de patrimônio e condição da mata.
+- **Evolução da vila:** séries anuais da mata e da desigualdade. No celular, os gráficos compactos mostram mata restante e Gini patrimonial, com os valores em texto.
+- **Discussão:** perguntas ancoradas na partida e cenário alternativo identificado como simulação. O Gini informa desigualdade, não dá nota de justiça.
+- **Privacidade:** o placar pessoal é consultado no celular; o telão mostra informações coletivas. Respostas de base pequena não são expostas nos agregados de fechamento.
+
+## Procedência e licença
+
+A edição de Ética Interativa partiu da cópia de publicação trazida de `lab-ra/mosaico-vila-etica` (commit `8e92156`, 15/11/2026). Esta pasta mantém a edição publicada no site de Ética; mudanças no Lab RA não a atualizam automaticamente.
+
+Consulte o [aviso de licença desta edição](LICENSE.md), a [licença de Ética Interativa](../LICENSE.md) e os avisos SIL OFL das [fontes locais](assets/fontes/).

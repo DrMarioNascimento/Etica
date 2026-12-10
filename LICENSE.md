@@ -182,8 +182,16 @@ Esta revisão atualiza a identificação e o escopo documental. Preserva os titu
 
 Abrange as expressões originais dos Casos Éticos 1, 2 e 3, histórias e expansões, mapas de decisões, fundamentos, epílogos, Dilema do Bonde para computador e celular, ícones, vídeo e elementos de interface. Casos 1 e 2 e Bonde estão públicos; Casos 3 permanece em revisão docente. O Comitê é aplicação separada, com condições próprias.
 
-Esta revisão documenta o escopo e a disponibilidade atuais; preserva os titulares, as permissões e as restrições existentes, inclusive os direitos e licenças próprios de terceiros. Acesso público não equivale a licença de código aberto.
+Esta revisão documenta o escopo e a disponibilidade daquela data; preserva os titulares, as permissões e as restrições existentes, inclusive os direitos e licenças próprios de terceiros. Acesso público não equivale a licença de código aberto.
 
 Inventário de acessos: https://www.drmarionascimento.com.br/#acesso-publico
 
 **English — scope and availability, October 24, 2026:** Original components include Ethical Cases 1–3, narratives, expansions, decision maps, theory, epilogues, both Trolley Problem versions and interface assets. Cases 1–2 and the Trolley Problem are public; Cases 3 remains teacher-only. The Committee is a separate application. Existing ownership, grants, restrictions and third-party terms are preserved; public access does not mean open source.
+
+## Revisão documental — 10 de dezembro de 2026
+
+Os termos acima abrangem os componentes **originais** das edições do **DERIVA — Jornada Ética entre Ilhas** e do **Mosaico Vila Ética** mantidas neste repositório: código próprio, textos, regras expressas na interface, registros, elementos visuais, gráficos e documentação de fechamento. Os modos Solo, Tripulação, celular e telão não criam permissões distintas de cópia ou reutilização. Regras de acesso a salas são operacionais e não alteram esta licença. Outras edições e projetos não mudam de licença por serem citados aqui.
+
+Fontes e dependências de terceiros conservam seus termos próprios. Para as fontes Sora e JetBrains Mono do Mosaico, consulte os [avisos OFL locais](mosaico-vila-etica/assets/fontes/). As dependências de software do DERIVA estão no [manifesto](deriva-jornada-source/package.json) e no [arquivo de versões](deriva-jornada-source/pnpm-lock.yaml), sem relicenciamento por este documento.
+
+**English — documentation update, December 10, 2026:** These terms cover the original components of the DERIVA and Mosaico Vila Ética editions maintained in this repository, including their closing reports. Room access is operational. This update does not change existing permissions or restrictions or replace third-party terms.
