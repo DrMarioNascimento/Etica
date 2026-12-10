@@ -319,8 +319,17 @@
               <p>Posicione a maquete no ambiente pelo celular, observe a cena de outros ângulos e discuta a escolha do operador.</p>
               <ul class="feature-list"><li>RA em celulares compatíveis</li><li>Maquete 3D disponível sem câmera</li></ul>
               <div class="card-actions">
-                <a class="btn btn-primary" href="dilema-bonde-3d/ar/">Abrir em realidade aumentada</a>
-                <a class="btn btn-secondary" href="dilema-bonde-3d/">Explorar a maquete 3D</a>
+                <a class="btn btn-primary" id="bondeEntradaDispositivo" href="dilema-bonde-3d/">Abrir maquete 3D</a>
+                <script>
+                  (() => {
+                    const link = document.getElementById('bondeEntradaDispositivo');
+                    const movel = navigator.userAgentData?.mobile === true || /Android|iPhone|iPod|iPad/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+                    if (movel) {
+                      link.href = 'dilema-bonde-3d/ar/';
+                      link.textContent = 'Abrir em RA';
+                    }
+                  })();
+                </script>
               </div>
             </div>
           </article>

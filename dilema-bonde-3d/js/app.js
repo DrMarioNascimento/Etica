@@ -12,7 +12,9 @@ import { criarNavegacao } from './navegacao.js?v=20261107-ra12';
 export async function iniciar(config) {
 const qualidade=qualidadeDoAparelho(config.qualidade), perfil=PERFIS[qualidade];
 const canvas = document.getElementById('cena');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: qualidade!=='economica', preserveDrawingBuffer: !!window.__captura });
+let renderer;
+try {renderer=new THREE.WebGLRenderer({canvas,antialias:qualidade!=='economica',preserveDrawingBuffer:!!window.__captura});}
+catch {throw Object.assign(new Error('O navegador não disponibilizou o contexto 3D.'),{code:'SEM_3D'});}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, perfil.pixelRatio));
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = qualidade==='detalhada' && !new URLSearchParams(location.search).has('leve'); renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -35,7 +37,9 @@ camera.position.set(vista[0], vista[1], vista[2]); controls.target.set(vista[3],
 function redimensionar() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;camera.fov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(THREE.MathUtils.degToRad(40)/2)*Math.max(1,1.6/camera.aspect))); camera.updateProjectionMatrix(); }
 addEventListener('resize', redimensionar); redimensionar();
 
-const m = await criarMaquete({ qualidade, grupos: grupos(config), progresso:t=>document.getElementById('estadoCarga').textContent=t });
+let m;
+try {m=await criarMaquete({qualidade,grupos:grupos(config),progresso:t=>{if(qualidade!=='economica')document.getElementById('estadoCarga').textContent=t;}});}
+catch(e){removeEventListener('resize',redimensionar);controls.dispose();scene.environment?.dispose();renderer.dispose();throw e;}
 scene.add(m.root);
 const navegacao = criarNavegacao({camera,controls,canvas,maquete:m});
 document.getElementById('carregando').remove();

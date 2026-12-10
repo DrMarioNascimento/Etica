@@ -79,48 +79,38 @@
   details.qualidade-entrada { margin: 14px auto 0; max-width: 340px; text-align: left; font-size: 14px; }
   details.qualidade-entrada summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #245874; text-decoration: underline; text-underline-offset: 3px; }
   details.qualidade-entrada label { display: block; font-weight: 800; }
+  #inicio .entrada-capa { display:block;margin:0 auto 18px;width:min(200px,62vw);height:auto;border-radius:12px;box-shadow:0 4px 12px #26344826; }
+  #inicio #comecar,#inicio #linkAR { position:relative;display:inline-grid;place-items:center;margin:0;box-sizing:border-box;min-width:min(210px,100%);min-height:52px;border-radius:999px;background:linear-gradient(#427392,#274b62);color:white;box-shadow:0 4px 0 #213647; }
+  #inicio #linkAR { text-decoration:none; }
+  #inicio #linkAR::after { content:'Abrir em RA';font:800 17px system-ui,sans-serif; }
+  #inicio #linkAR img { position:absolute;inset:0;width:100%;height:100%;opacity:0; }
+  #inicio [hidden] { display:none!important; }
+  #estadoEntrada,#statusAR { min-height:2.7em;color:#344652; }
+  #alternativaRA a { font-weight:800;display:inline-flex;align-items:center;min-height:44px; }
+  #inicio a:focus-visible,#inicio button:focus-visible { outline:3px solid #aa3c27;outline-offset:4px; }
 </style>
 <script type="importmap">{ "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }</script>
-<script src="entrada.js?v=20261108-ra14b" defer></script>
+<script type="module" src="entrada.js?v=20261210-entrada1"></script>
 <link rel="stylesheet" href="../menu.css?v=20261108-clara">
 </head>
 <body>
 <canvas id="cena" hidden></canvas>
 <main id="inicio"><div>
   <h1>Dilema do Bonde em RA</h1>
-  <section id="nativo" aria-label="Realidade aumentada do iPhone e iPad">
-    <!-- O link nativo existe antes de qualquer JavaScript/WebGL. Safari exige uma única imagem filha. -->
-    <a id="linkAR" rel="ar" href="maquete.usdz?v=20261107-ra12#allowsContentScaling=1" aria-label="Abrir em realidade aumentada" aria-describedby="statusAR"><img src="maquete-ar.jpg" width="220" height="140" alt="Abrir a maquete do Dilema do Bonde em realidade aumentada"></a>
-    <p><strong id="instrucaoAR">Toque na maquete para abrir em realidade aumentada.</strong></p>
-    <p id="statusAR" role="status">No iPhone ou iPad, use o Safari. Se aparecer o modo Objeto, toque em <b>AR</b> no alto da tela. Aponte para a mesa ou o chão.</p>
-    <p>Toque nas placas <b>Manter o curso</b>, <b>Desviar o bonde</b> e <b>Reiniciar</b>. Use pinça para ajustar o tamanho e arraste para mudar de lugar.</p>
-    <p id="paresAR">Trilho principal: 1 trabalhador. Ramal: 3 desconhecidos.</p>
-    <button id="trocarAR" class="secundario" type="button" hidden>Trocar personagens</button>
-    <a class="opcao" href="?modo=interativo&amp;v=20261108-ra14">RA com botões fixos na tela</a>
-    <small>Arraste, amplie e gire a maquete. Para usar os controles fixos sem abas e endereço do Safari, abra pela Tela de Início.</small>
+  <section id="nativo" aria-label="Realidade aumentada do iPhone e iPad" hidden>
+    <img class="entrada-capa" src="maquete-ar.jpg" width="220" height="140" alt="">
+    <a id="linkAR" rel="ar" href="maquete.usdz?v=20261107-ra12#allowsContentScaling=1" aria-label="Abrir em RA" aria-describedby="statusAR"><img src="maquete-ar.jpg" alt=""></a>
+    <p id="statusAR" role="status">Se a maquete abrir em modo Objeto, toque em AR e aponte para uma superfície.</p>
   </section>
   <section id="web" aria-label="Realidade aumentada com câmera" hidden>
-    <p>Coloque a maquete sobre a mesa ou o chão e decida o percurso do bonde.</p>
-    <p>Arraste com um dedo para mover. Use dois dedos para ampliar, reduzir ou girar. Os botões ficam fixos na tela.</p>
-    
-    <button id="comecar" type="button">Preparar realidade aumentada</button>
-    <p id="estadoEntrada" role="status">Primeiro prepare a maquete. Depois, abra a câmera e permita o acesso.</p>
-    <details class="qualidade-entrada" id="qualidadeCaixa"><summary>Aparelho lento? Usar modo leve</summary><label>Qualidade<select id="qualidadeEntrada"><option value="auto">Automática</option><option value="economica">Econômica</option><option value="equilibrada">Equilibrada</option><option value="detalhada">Detalhada</option></select></label><small>Automática ajusta a resolução sozinha. Se o aparelho travou, escolha Econômica antes de preparar.</small></details>
-    <a id="voltarNativo" class="opcao" href="?modo=nativo&amp;v=20261108-ra14" hidden>Usar visualizador do iPhone, com placas na maquete</a>
+    <img class="entrada-capa" src="maquete-ar.jpg" width="220" height="140" alt="">
+    <button id="comecar" type="button" disabled>Abrir em RA</button>
+    <p id="estadoEntrada" role="status">Carregando a maquete…</p>
+    <p id="alternativaRA" hidden><a href="../../dilema-bonde-mobile/index.html">Abrir versão Smartphone sem RA</a></p>
     <small>Rastreamento de câmera: 8th Wall Engine © 2026 Niantic Spatial, Inc. · <a href="https://github.com/8thwall/engine/blob/main/LICENSE">Licença</a></small>
   </section>
-  <details id="instalarRA" hidden>
-    <summary>Abrir sem abas e barra de endereço</summary>
-    <ol>
-      <li>No Safari, toque em <b>Compartilhar</b>.</li>
-      <li>Escolha <b>Adicionar à Tela de Início</b>, mantenha <b>Abrir como App da Web</b> ativado e toque em <b>Adicionar</b>.</li>
-      <li>Abra o ícone <b>Bonde RA</b> na Tela de Início.</li>
-    </ol>
-    <p>Assim os controles ficam na tela sem as barras do Safari. Adicionar o ícone e continuar nesta aba não muda a visualização.</p>
-  </details>
-  <small id="versaoRA">Versão 08/11 · RA14</small>
-  <nav class="navegar"><a href="../index.html">Ver sem RA</a><a href="../../index.html#simuladores">Voltar à Ética Interativa</a></nav>
-  <noscript><p>O link acima abre a RA no Safari do iPhone/iPad. No Android, ative o JavaScript.</p></noscript>
+  <noscript><p>No iPhone ou iPad, use o Safari.</p><a rel="ar" href="maquete.usdz?v=20261107-ra12#allowsContentScaling=1"><img src="maquete-ar.jpg" width="160" height="103" alt="Abrir em RA"></a><p><a href="../../dilema-bonde-mobile/index.html">Abrir versão Smartphone sem RA</a></p></noscript>
+  <nav class="navegar"><a href="../../index.html#dilema-bonde-ra">Voltar à Ética Interativa</a></nav>
 </div></main>
 <div id="overlay" hidden>
   <button id="sair" class="pill secundario" type="button" aria-label="Sair da RA">Sair</button>

@@ -14,7 +14,7 @@ export async function preparar({ informar, config=lerConfig() }) {
   const $ = id => document.getElementById(id), canvas = $('cena');
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas, antialias: qualidade!=='economica', alpha: true }); }
-  catch { throw new Error('O navegador não disponibilizou o contexto 3D.'); }
+  catch { throw Object.assign(new Error('O navegador não disponibilizou o contexto 3D.'),{code:'SEM_3D'}); }
   renderer.setPixelRatio(Math.min(devicePixelRatio, perfil.pixelRatio));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -79,7 +79,7 @@ export async function preparar({ informar, config=lerConfig() }) {
   // Consultado durante o preparo: a sessão é pedida sem await no próximo toque.
   const suporte = await ra.suporte();
   if (!suporte.webxr && !suporte.slam) {
-    renderer.dispose(); throw new Error('Este aparelho não oferece rastreamento de realidade aumentada.');
+    renderer.dispose(); throw Object.assign(new Error('Este aparelho não oferece rastreamento de realidade aumentada.'),{code:'SEM_RA'});
   }
   function redimensionar() {
     if (renderer.xr.isPresenting) return;
@@ -127,7 +127,7 @@ export async function preparar({ informar, config=lerConfig() }) {
     gestos.limpar(); ancora.scale.setScalar(1); $('tamanho').textContent = '100%';
     avisos.ocultar(); ui.menu.fechar();
     ancora.visible = false; colocada = false; reposicionando = false; rastreioPerdido = false; ultimo = null; reiniciar();
-    $('comecar').disabled = false;if(novaPendente)$('comecar').textContent='Preparar nova rodada';redimensionar();
+    $('comecar').disabled = false;redimensionar();if(novaPendente)document.dispatchEvent(new Event('bonde-nova-entrada'));
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
   async function sair() { await ra.sair(); voltar(); }

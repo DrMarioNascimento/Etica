@@ -1,123 +1,123 @@
-/* Entrada nativa leve: prepara sob demanda; o segundo toque abre o arquivo pronto no gesto do Safari. */
-(async function () {
-  'use strict';
-  const {lerConfig,salvarConfig,novaEntrada,registrarEntrada,sortear}=await import('../js/configuracao.js?v=20261107-ra12');
-  const $ = id => document.getElementById(id);
-  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent)
-    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const params = new URLSearchParams(location.search);
-  const ensaioNativo = params.has('quicklook');
-  const standalone = navigator.standalone === true || window.matchMedia?.('(display-mode: standalone)').matches === true
-    || window.matchMedia?.('(display-mode: fullscreen)').matches === true;
-  const interativo = params.get('modo') === 'interativo' || (standalone && params.get('modo') !== 'nativo');
-  $('instalarRA').hidden = !ios || standalone;
-  $('instalarRA').open = ios && interativo && !standalone;
-  const link = $('linkAR'), status = $('statusAR'), trocar = $('trocarAR');
-  let suporta = false;
-  try { suporta = link.relList.supports('ar'); } catch {}
-  if ((ios || suporta || ensaioNativo) && !interativo) {
-    // Nunca retirar rel="ar": um resultado negativo não deve transformar RA em navegação/download.
-    trocar.hidden = false;
-    if (ios && !suporta) status.textContent = 'Abra esta página no Safari para usar a realidade aumentada. Em navegadores internos de aplicativos, a RA pode não abrir.';
-    let preparando = false, pronta = false, url = null;
-    $('instrucaoAR').textContent='Toque na maquete para preparar uma nova combinação.';
-    $('paresAR').textContent='Os personagens e as quantidades variam a cada entrada.';
-    link.addEventListener('click', event => {
-      if (preparando) { event.preventDefault(); return; }
-      if(!pronta){event.preventDefault();gerar(novaEntrada(lerConfig(),configNativa)).catch(()=>{});return;}
-      // A próxima abertura prepara outra combinação; este toque continua nativo.
-      pronta=false;$('instrucaoAR').textContent='Na próxima entrada, toque para preparar outra combinação.';
-      // Como na Célula Viva, sair pelo documento superior quando há iframe de mesma origem.
-      let doc;
-      try { if (window.top !== window && window.top.document) doc = window.top.document; } catch {}
-      if (!doc) return;
-      event.preventDefault();
-      const a = doc.createElement('a'); a.rel = 'ar'; a.href = link.href;
-      if (link.hasAttribute('download')) a.setAttribute('download', link.getAttribute('download'));
-      a.appendChild(doc.createElement('img')); a.hidden = true; doc.body.appendChild(a);
-      a.click(); setTimeout(() => a.remove(), 4000);
-    });
-    let configNativa=lerConfig();
-    const gerar=async proximaConfig=> {
-      if (preparando) throw new Error('Aguarde a preparação em andamento.');
-      preparando = true; trocar.disabled = true; trocar.textContent = 'Preparando personagens…';
-      link.setAttribute('aria-disabled', 'true');
-      status.textContent = 'Preparando a nova rodada. Aguarde antes de abrir a RA.';
-      try {
-        const { prepararPersonagens } = await import('./personagens.js?v=20261108-ra14');
-        const proxima = await prepararPersonagens(proximaConfig);
-        configNativa=registrarEntrada(proximaConfig);pronta=true;
-        $('instrucaoAR').textContent='Pronto. Toque na maquete para abrir em realidade aumentada.';
-        const anterior = url; url = proxima.url;
-        link.href = url + '#allowsContentScaling=1'; link.setAttribute('download', 'dilema-bonde.usdz');
-        $('paresAR').textContent = proxima.descricao;
-        status.textContent = 'Pronto. Toque na maquete; se aparecer Objeto, selecione AR no alto da tela.';
-        if (anterior) URL.revokeObjectURL(anterior);
-      } catch (error) {
-        console.warn('[Bonde RA] Preparação indisponível:', error);
-        // Mantém arquivo E descrição da última rodada válida, inclusive após falha de rede.
-        pronta=!!url;
-        status.textContent = url?'Não foi possível trocar os personagens. A rodada indicada abaixo continua disponível; tente novamente quando a conexão melhorar.':'Não foi possível preparar a maquete. Toque novamente para tentar com uma conexão melhor.';
-        throw error;
-      } finally {
-        preparando = false; trocar.disabled = false; trocar.textContent = 'Trocar personagens';
-        link.removeAttribute('aria-disabled');
+import {qualidadeInicial,erroEntrada,prepararComAlternativa,marcadorCarga} from '../js/entrada-comum.js?v=20261210-entrada1';
+const $=id=>document.getElementById(id);
+const params=new URLSearchParams(location.search);
+const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches;
+const interativo=params.get('modo')==='interativo'||(standalone&&params.get('modo')!=='nativo');
+const link=$('linkAR');
+let suporta=false;
+try { suporta=link.relList.supports('ar'); } catch {}
+// Mostra só a modalidade escolhida. Evita a instrução do iPhone piscar em outros aparelhos.
+const nativo=(!interativo&&(suporta||ios||params.has('quicklook')));
+$('nativo').hidden=!nativo;
+$('web').hidden=nativo;
+const carregarConfig=()=>import('../js/configuracao.js?v=20261107-ra12');
+
+if(nativo){
+  // O arquivo pronto já está disponível no primeiro toque. O próximo cenário é montado
+  // em segundo plano e só substitui a maquete quando estiver inteiramente disponível.
+  let url=null,ocupado=false,ultimo=null;
+  const status=$('statusAR');
+  if(ios&&!suporta)status.textContent='Se a maquete não abrir aqui, abra esta página no Safari.';
+  async function prepararVariante(){
+    if(ocupado||document.hidden)return;
+    ocupado=true;
+    try{
+      const cfg=await carregarConfig();
+      const c=cfg.novaEntrada(cfg.lerConfig(),ultimo);
+      const {prepararPersonagens}=await import('./personagens.js?v=20261108-ra14');
+      const nova=await prepararPersonagens({...c,qualidade:qualidadeInicial(navigator)});
+      const anterior=url;url=nova.url;
+      link.href=url+'#allowsContentScaling=1';link.setAttribute('download','dilema-bonde.usdz');
+      ultimo=cfg.registrarEntrada(c);
+      if(anterior)URL.revokeObjectURL(anterior);
+    } catch(erro){console.warn('[Bonde RA] Mantendo a maquete nativa disponível:',erro);}
+    finally{ocupado=false;}
+  }
+  let aberto=false;
+  link.addEventListener('click',evento=>{
+    aberto=true;
+    try{
+      if(window.top!==window && window.top.document) {
+        evento.preventDefault();
+        const host=window.top.document,a=host.createElement('a');
+        a.rel='ar';a.href=link.href;
+        if(link.hasAttribute('download'))a.setAttribute('download','dilema-bonde.usdz');
+        a.appendChild(host.createElement('img'));
+        a.hidden=true;host.body.appendChild(a);a.click();setTimeout(()=>a.remove(),4000);
       }
+    }catch{} // O gesto normal continua válido quando não é possível usar o documento superior.
+  });
+  document.addEventListener('visibilitychange',()=>{if(aberto&&!document.hidden)prepararVariante();});
+  addEventListener('pageshow',e=>{if(aberto&&e.persisted)prepararVariante();});
+  addEventListener('pagehide',e=>{if(!e.persisted&&url)URL.revokeObjectURL(url);});
+  if(navigator.connection?.saveData!==true){
+    if(typeof requestIdleCallback==='function')requestIdleCallback(()=>prepararVariante(),{timeout:2500});
+    else setTimeout(()=>prepararVariante(),600);
+  }
+} else {
+  const botao=$('comecar'),estado=$('estadoEntrada'),alternativa=$('alternativaRA');
+  const indicador=marcadorCarga('bonde-carga-pendente-ra');
+  const atual=qualidadeInicial(navigator,indicador.anterior);
+  let app=null,preparando=null,abrindo=false;
+  let cfg;
+  const informar=texto=>{estado.textContent=texto;};
+  const falhar=erro=>{
+    const tipo=erroEntrada(erro);
+    const mensagens={
+      'sem-3d':'O 3D não está disponível neste navegador.',
+      'sem-ra':'A realidade aumentada não está disponível neste navegador.',
+      'sem-camera':'Não foi possível localizar a câmera.',
+      permissao:'A câmera não foi autorizada. Você pode permitir o acesso e tentar novamente.',
+      carga:'Não foi possível carregar a maquete. Confira a conexão e tente novamente.'
     };
-    trocar.onclick=()=>gerar(sortear(configNativa,{quantidades:true})).catch(()=>{});
-    const {criarMenu}=await import('../js/menu.js?v=20261107-ra12');
-    criarMenu({modo:'nativo',config:()=>configNativa,aplicar:gerar});
-    addEventListener('pagehide', e => { if (!e.persisted && url) URL.revokeObjectURL(url); });
-    return;
-  }
-  $('nativo').hidden = true; $('web').hidden = false;
-  $('voltarNativo').hidden = !(ios || suporta || ensaioNativo);
-  const botao = $('comecar'), estado = $('estadoEntrada');
-  let app = null;
-  const qualidade=$('qualidadeEntrada');qualidade.value=lerConfig().qualidade;
-  // Proteção contra travamento: marca antes de preparar/abrir; se não terminar, a próxima entrada usa a Econômica.
-  const CHAVE='bonde-carga-pendente-ra';
-  const marcar=v=>{try{v?localStorage.setItem(CHAVE,String(Date.now())):localStorage.removeItem(CHAVE);}catch{}};
-  let travou=false;try{travou=!!localStorage.getItem(CHAVE);}catch{}
-  if(travou&&qualidade.value!=='economica'){
-    qualidade.value='economica';salvarConfig({...lerConfig(),qualidade:'economica'});
-    const caixa=qualidade.closest?.('details');if(caixa)caixa.open=true;
-    estado.textContent='A última abertura não terminou. Para proteger o aparelho, a qualidade Econômica foi escolhida. Você pode mudar abaixo.';
-  }
-  qualidade.onchange=()=>{salvarConfig({...lerConfig(),qualidade:qualidade.value});if(app)location.reload();};
-  botao.onclick = async () => {
-    if (botao.disabled) return;
-    botao.disabled = true;
-    if(app&&app.qualidade!==lerConfig().qualidade){location.reload();return;}
-    if (!app || app.precisaNova?.()) {
-      estado.textContent = 'Preparando a maquete…';marcar(true);
-      try {
-        const config=novaEntrada({...lerConfig(),qualidade:qualidade.value},app?.configAtual?.());
-        if(app)await app.prepararNova(config);
-        else {const modulo=await import('./web.js?v=20261108-ra14');app=await modulo.preparar({config,informar:t=>{estado.textContent=t;}});}
-        registrarEntrada(config);
-        qualidade.disabled=true;botao.textContent = 'Abrir em realidade aumentada';
-        estado.textContent = 'Pronto. Toque para abrir a câmera e aponte para a mesa ou o chão.';marcar(false);
-      } catch (error) {
-        marcar(false);
-        console.warn('[Bonde RA] Preparação indisponível:', error);
-        estado.textContent = 'Não foi possível preparar a RA. Confira a conexão e o suporte a 3D do navegador, ou use Ver sem RA. Você pode tentar novamente.';
-      } finally { botao.disabled = false; }
-      return;
-    }
-    try {
-      // Já preparado: entrar() é chamado diretamente no gesto, antes de qualquer await.
-      if(app.qualidade!==lerConfig().qualidade){location.reload();return;}
-      marcar(true);
-      await app.entrar();
-      // Considera a sessão estável depois de alguns segundos com a câmera e a maquete ativas.
-      setTimeout(()=>marcar(false),10000);
-    } catch (error) {
-      marcar(false);
-      estado.textContent = error.name === 'NotAllowedError'
-        ? 'A câmera ou os sensores não foram autorizados. Permita o acesso nas configurações do navegador e tente novamente.'
-        : 'A RA não abriu. Tente novamente ou continue em Ver sem RA.';
-      console.warn('[Bonde RA] Abertura indisponível:', error);
-    } finally { botao.disabled = false; }
+    informar(mensagens[tipo]);
+    alternativa.hidden=false;
+    botao.hidden=['sem-3d','sem-ra','sem-camera'].includes(tipo);
+    botao.disabled=false;
+    botao.textContent=tipo==='permissao'?'Abrir em RA':'Tentar novamente';
+    console.warn('[Bonde RA] Entrada indisponível:',erro);
   };
-})();
+  function preparar(){
+    if(preparando)return preparando;
+    botao.disabled=true;
+    informar(atual==='economica'?'Carregando versão mais leve…':'Carregando a maquete…');
+    let leve=atual==='economica';
+    indicador.marcar(true);
+    preparando=(async()=>{
+      try{
+        cfg??=await carregarConfig();
+        const partida=cfg.novaEntrada(cfg.lerConfig(),app?.configAtual?.());
+        if(app){
+          await app.prepararNova({...partida,qualidade:app.qualidade});
+        }else{
+          const mod=await import('./web.js?v=20261210-entrada1');
+          app=await prepararComAlternativa({
+            qualidade:atual,
+            informar:t=>{leve=true;informar(t);},
+            preparar:qualidade=>mod.preparar({config:{...partida,qualidade},informar:t=>{if(!leve)informar(t);}})
+          });
+        }
+        cfg.registrarEntrada(partida);
+        botao.textContent='Abrir em RA';botao.hidden=false;botao.disabled=false;alternativa.hidden=true;
+        informar('Permita a câmera e aponte para a mesa ou o chão.');
+      }catch(erro){falhar(erro);}
+      finally{preparando=null;indicador.marcar(false);}
+    })();
+    return preparando;
+  }
+  botao.onclick=async()=>{
+    if(abrindo||preparando)return;
+    if(!app||app.precisaNova?.()){preparar();return;}
+    abrindo=true;botao.disabled=true;indicador.marcar(true);
+    try{
+      // Solicita a sessão no gesto real do usuário; não o substitui por um clique automático.
+      await app.entrar();
+      setTimeout(()=>indicador.marcar(false),7000);
+    }catch(erro){indicador.marcar(false);falhar(erro);}
+    finally{abrindo=false;botao.disabled=false;}
+  };
+  // Sem botão "Preparar": chega carregando e só habilita o botão que abre a câmera.
+  document.addEventListener('bonde-nova-entrada',preparar);
+  preparar();
+}
