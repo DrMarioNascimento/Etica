@@ -13,7 +13,13 @@
 
 ## Código e testes
 
-Vanilla HTML/JS/CSS, sem compilação. A partir de `limiar-etica/um-dia/`: `node testes/motor.test.mjs`, `balizamento.test.mjs`, `niveis.test.mjs` e `programa.test.mjs`. O protótipo original de cinco situações (15/11/2026) está arquivado em `alostase-arquivos/limiar-etica-fontes-atuais.zip`. Versões antigas de qualquer arquivo ficam no histórico do Git.
+A atividade usa HTML, JavaScript e CSS e pode ser servida como um site estático. Na raiz do repositório, execute os testes da edição individual com Node.js.
+
+```sh
+node --test limiar-etica/um-dia/testes/*.test.mjs
+```
+
+A suíte cobre o motor, as escolhas das nove histórias, os indicadores, o Balanço e o conteúdo didático.
 
 - `docs/SALA-ao-vivo-v0.1.md`: documentação histórica da sala ao vivo. Os endereços antigos do simulador abrem a atividade individual.
 
