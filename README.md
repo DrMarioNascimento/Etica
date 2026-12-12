@@ -8,10 +8,11 @@ Atividades formativas de Ética e Deontologia da Educação Física, por histór
 
 | Jogo | Como acessar | O que aparece no fechamento |
 |---|---|---|
+| [Limiar Ético](https://etica.drmarionascimento.com.br/limiar-etica/um-dia/) | Atividade individual com nove histórias, aberta ao público. | Balanço das decisões, gráficos e reflexão. |
 | [DERIVA — Jornada Ética entre Ilhas](https://etica.drmarionascimento.com.br/deriva-jornada/) | Solo público; no modo Tripulação, a abertura da sala exige acesso docente autorizado. | Meta e resultado, trechos concluídos em barra segmentada, Diário, Bússola e Reflexão. Os registros não compõem nota moral. |
 | [Mosaico Vila Ética](https://etica.drmarionascimento.com.br/mosaico-vila-etica/) | Jogo de turma com sala conduzida por docente, celulares e telão. | Meta coletiva, evolução da vegetação e desigualdade por ano, perguntas de discussão e leitura alternativa identificada como simulação. O placar pessoal fica fora do telão. |
 
-Documentação: [DERIVA Ética](deriva-jornada-source/LEIA-ME.md) · [Mosaico Vila Ética](mosaico-vila-etica/README.md) · [licença do repositório](LICENSE.md).
+Documentação: [Limiar Ético](limiar-etica/README.md) · [DERIVA Ética](deriva-jornada-source/LEIA-ME.md) · [Mosaico Vila Ética](mosaico-vila-etica/README.md) · [licença do repositório](LICENSE.md).
 
 ## Disponibilidade — 24 de outubro de 2026
 
