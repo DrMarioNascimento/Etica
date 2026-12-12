@@ -136,13 +136,13 @@ function duasMetas() {
   return `<div class="card" style="width:100%;padding:1cqw 1.4cqw"><p class="rodape" style="margin:0"><b>As duas metas</b> estão no exemplo. As duas mudam muito nos anos 4 e 5, com aluguel, mercado, mata e propostas.</p></div>`;
 }
 
-export function renderTelao(st) {
+export function renderTelao(st, convite = "") {
   if (st.encerrada) return `<div class="tin"><div class="col fim-tela" style="flex:1;justify-content:center;align-items:center"><div class="fim-ico" aria-hidden="true">✓</div><h1>Aula encerrada</h1><p class="muted" style="font-size:2.2cqw">Obrigado pela participação de todas e de todos.</p></div></div>`;
   let body = "";
   switch (st.fase) {
     case "entrada":
-      body = topo(st, "Mosaico Vila Ética") + `<div class="grid" style="grid-template-columns:1.1fr 1fr;flex:1;min-height:0"><div class="card col" style="justify-content:center"><div class="row" style="gap:1.6cqw">${ico("app-mosaico-vila", "xl")}<div><div class="fase">Código da sala</div><div class="mono" style="font-size:7cqw;font-weight:800;letter-spacing:.1em">${esc(st.codigo || "SIM-01")}</div></div></div><p class="big">Entre pelo celular. A turma vira uma vila; os grupos, famílias.</p><p class="rodape">O jogo fala de dinheiro, aluguel, herança e propostas de corrupção, sempre de famílias e personagens inventados. Se algum tema pesar, dá para só observar ou falar com quem conduz.</p></div>
-        <div class="card" style="overflow:hidden"><h2>${st.ordem.length} na sala</h2><div class="row" style="margin-top:1cqw;gap:.5cqw">${st.ordem.map((id) => `<span class="chip nome">${esc(st.alunos[id].nome)}</span>`).join("")}</div></div></div>`;
+      body = topo(st, "Mosaico Vila Ética") + `<div class="grid" style="grid-template-columns:1.1fr 1fr;flex:1;min-height:0"><div class="card col tl-convite" style="justify-content:center"><div class="row" style="gap:1.6cqw">${convite || ico("app-mosaico-vila", "xl")}<div><div class="fase">Código da sala</div><div class="mono" style="font-size:7cqw;font-weight:800;letter-spacing:.1em">${esc(st.codigo || "SIM-01")}</div></div></div><p class="big">Entre pelo celular. A turma vira uma vila; os grupos, famílias.</p><p class="rodape">O jogo fala de dinheiro, aluguel, herança e propostas de corrupção, sempre de famílias e personagens inventados. Se algum tema pesar, dá para só observar ou falar com quem conduz.</p></div>
+        <div class="card" style="overflow:hidden"><h2>${st.ordem.length} na sala</h2><p class="muted" style="margin-top:1cqw">Aguarde a formação das famílias.</p></div></div>`;
       break;
     case "familias": {
       const fs = fams(st).slice().sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR")), cols = Math.min(fs.length, 4);   // R20: em ordem alfabética (a herança não fica sempre no primeiro cartão)

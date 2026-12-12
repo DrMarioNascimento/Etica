@@ -27,7 +27,7 @@ const app = document.getElementById("app");
 app.innerHTML = `
   <header class="row" style="padding:14px 16px 0;max-width:1800px;margin:0 auto">
     ${ico("app-mosaico-vila", "g")}
-    <div class="grow"><b style="font-size:18px">Mosaico Vila Ética · Simulador de aula</b><div class="faint" style="font-size:12px">Telão em cima, turma embaixo. O professor comanda pelo painel ao lado (na sala real, pelo celular).</div></div>
+    <div class="grow"><b style="font-size:18px">Mosaico Vila Ética · Simulador de aula</b><div class="faint" style="font-size:12px">Ensaio local, separado da aula. Telão em cima, turma embaixo. O professor comanda pelo painel ao lado.</div></div>
     <label class="row muted" style="gap:6px">Participantes <input id="nAl" type="range" min="2" max="40" value="20" style="width:140px"><b id="nAlV" class="mono">20</b></label>
     <label class="row muted" style="gap:6px">Meu papel <select id="modoProf" style="min-height:36px;border-radius:10px;padding:0 8px"><option value="auto">Tudo automático</option><option value="familia">Uma pessoa em cada família</option></select></label>
     <button class="btn sm ok on" id="auto">Piloto automático: ligado</button>

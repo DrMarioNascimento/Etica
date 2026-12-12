@@ -154,7 +154,7 @@ function corpoProfessor(st) {
   return `<div class="col">${st.encerrada ? `<div class="pp-aviso red"><b>Aula encerrada.</b> O telão e os celulares já mostram o encerramento. Use “Reabrir a aula” (barra de baixo) se foi sem querer, ou “Sair”.</div>` : ""}<div class="row"><span class="badge" style="background:#7c3aed">P</span><div class="grow"><b>Professor</b><div class="faint" style="font-size:12px">${anos}</div></div></div>
     <div class="card" style="padding:12px"><div class="faint" style="font-size:12px">Etapa ${st.k + 1} de ${FASES.length}</div><h3>${esc(nomeFase(st))}</h3>
     ${p && p.total ? `<div class="row" style="justify-content:space-between;margin-top:6px"><span class="muted">${p.rot}</span><b class="mono">${p.feito}/${p.total}</b></div><div class="prog" style="height:8px"><i style="width:${(100 * p.feito) / p.total}%"></i></div>` : ""}
-    <div class="row" style="margin-top:10px"><button class="btn sec grow" data-a="fase" data-val="-1" ${st.k <= 1 || !st.pilha?.length ? "disabled" : ""}>Voltar</button><button class="btn grow${todos ? " ok pronto" : ""}" data-a="fase" data-val="1" ${st.k === 0 || st.fase === "fechamento" ? "disabled" : ""}>${todos ? "Todos enviaram: avançar" : "Avançar"}</button></div>${todos ? `<p class="faint" style="font-size:12px;margin:6px 0 0">Avance em poucos segundos: a turma já espera.</p>` : ""}
+    <div class="row" style="margin-top:10px"><button class="btn sec grow" data-a="fase" data-val="-1" ${st.k <= 1 || !st.pilha?.length ? "disabled" : ""}>Voltar</button><button class="btn grow${todos ? " ok pronto" : ""}" data-a="fase" data-val="1" ${st.k === 0 || st.fase === "fechamento" ? "disabled" : ""}>${st.fase === "familias" ? "Iniciar partida" : todos ? "Todos enviaram: avançar" : "Avançar"}</button></div>${todos ? `<p class="faint" style="font-size:12px;margin:6px 0 0">Avance em poucos segundos: a turma já espera.</p>` : ""}
     <p class="faint" style="font-size:12px;margin:8px 0 0">${RODAPE_ETAPA[st.fase] ?? ""}</p></div>${st.fase === "resultado" ? controlePaineis(st) : ""}${st.fase === "fechamento" ? `<div class="card" style="padding:12px"><b>Pergunta ${(st.pergunta || 0) + 1} de 5 no telão</b><div class="row" style="margin-top:8px"><button class="btn sec grow" data-a="pergunta" data-val="-1" ${(st.pergunta || 0) <= 0 ? "disabled" : ""}>◀ Anterior</button><button class="btn grow" data-a="pergunta" data-val="1" ${(st.pergunta || 0) >= 4 ? "disabled" : ""}>Próxima ▶</button></div></div>${(st.pergunta || 0) === 4 ? ROTEIRO_PROFISSAO : ""}${relogioAula(st)}` : ""}${extra}</div>`;
 }
 
@@ -183,7 +183,8 @@ export function acaoProfessor(a, el, dispatch) {
     case "mover": dispatch({ t: "mover", id: menuId, fam: el.dataset.fam }); menuId = null; escolhendo = false; return true;
     case "expulsar": {
       const nome = ultimoSt?.alunos?.[menuId]?.nome || "esta pessoa";
-      if (!confirm(`Expulsar ${nome} da sala? O nome fica livre para uma nova entrada.`)) return false;
+      const entrada = ultimoSt?.fase === 'entrada';
+      if (!confirm(`Expulsar ${nome} da sala? ${entrada ? 'A pessoa pode entrar de novo se as entradas estiverem abertas.' : 'A vaga segue as regras da família. Uma nova entrada não é automática depois da formação.'}`)) return false;
       dispatch({ t: "remover", id: menuId }); menuId = null; escolhendo = false; return true;
     }
     default: return false;

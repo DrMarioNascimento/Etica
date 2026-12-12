@@ -24,3 +24,28 @@ Consulte o [aviso de licença desta edição](LICENSE.md), a [licença de Ética
 ## Revisão documental — 12/12/2026
 
 A entrada pública oferece participação com código; a página do professor tem acesso reservado e o telão é uma entrada própria. [Mapa mental da edição](../assets/mapas/mosaico-vila-etica.webp) na página de Ética. A documentação distingue o resultado real registrado na partida de leituras alternativas simuladas, sem nota moral. A conferência desta revisão foi estática/documental; não foram reexecutados testes de salas reais.
+
+## Acesso de sala e ensaio local
+
+A abertura leva o participante à mesma sala por digitação ou QR. Entre como professor
+com Google para criar ou retomar uma sala. O convite aparece logo depois de criar;
+o telão tem endereço próprio e mostra o mesmo QR de participante durante a entrada.
+
+Fechar novas entradas não expulsa quem já entrou. Um participante que volta no
+mesmo navegador mantém o vínculo. Para entrar de outro aparelho, use o mesmo nome
+só se for a mesma pessoa; o retorno depende de o aparelho anterior já estar sem sinal.
+A confirmação de expulsão remove o vínculo. A entrada após formar as famílias segue
+a limitação do jogo atual: não há ingresso novo automático, e o professor ajusta
+composição e substituição pelo seu painel. A formação não é repetida ao iniciar.
+
+A rota direta do simulador pede a conta Google autorizada e o código de uma sala
+dessa mesma conta. A autorização abre o ensaio local existente: ele não executa
+comandos, não muda a turma e não envia seus dados à sala real.
+
+### Verificação em navegador
+
+Sirva a raiz do repositório com `python3 -m http.server 8765 --bind 127.0.0.1` e,
+com Playwright e Chromium instalados, execute `node mosaico-vila-etica/tests/entrada-local.mjs`.
+O teste usa o banco local de teste, bloqueia origens externas e não cria salas reais.
+Ele verifica abertura responsiva, convite, tela cheia do telão, confirmação de
+entrada, reentrada, expulsão, preservação do sorteio e acesso ao ensaio isolado.
