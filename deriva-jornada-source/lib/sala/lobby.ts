@@ -11,6 +11,8 @@ export interface Lobby {
   codigo: string
   fase: 'sala' | 'jogo' | 'encerrada'
   liberada: boolean
+  pausada?: boolean
+  ultimoId?: number
   /** Tamanho desejado de cada barco (de 3 a 5). */
   tamanho: number
   participantes: Participante[]
@@ -56,8 +58,8 @@ export function entrar(
   reassumir: boolean,
   atual?: string,
 ): { lobby: Lobby; ok: boolean; id?: string; erro?: string; cod?: number } {
-  if (atual && l.participantes.some((p) => p.id === atual)) return { lobby: voltarParaPartida(l, atual), ok: true, id: atual }
   if (l.fase === 'encerrada') return { lobby: l, ok: false, erro: 'Esta sala foi encerrada pelo professor.' }
+  if (atual && l.participantes.some((p) => p.id === atual)) return { lobby: voltarParaPartida(l, atual), ok: true, id: atual }
   if (!nome) return { lobby: l, ok: false, erro: 'Digite seu nome.' }
   const ex = l.participantes.find((p) => chave(p.nome) === chave(nome))
   if (ex) {
@@ -66,8 +68,9 @@ export function entrar(
   }
   if (!l.liberada && l.fase === 'sala') return { lobby: l, ok: false, erro: 'A entrada não está liberada.' }
   if (l.fase === 'jogo') return { lobby: l, ok: false, erro: 'A partida já começou.' }
-  const id = 'p' + (l.participantes.reduce((m, p) => Math.max(m, Number(p.id.slice(1)) || 0), 0) + 1)
-  return { lobby: { ...l, participantes: [...l.participantes, { id, nome, barco: null }] }, ok: true, id }
+  const ultimoId = l.participantes.reduce((m, p) => Math.max(m, Number(p.id.slice(1)) || 0), l.ultimoId ?? 0) + 1
+  const id = 'p' + ultimoId
+  return { lobby: { ...l, ultimoId, participantes: [...l.participantes, { id, nome, barco: null }] }, ok: true, id }
 }
 
 /** Durante a partida: tira a pessoa do jogo sem apagar o lugar dela. O personagem passa a reagir pela simulação. */
@@ -82,7 +85,7 @@ export function voltarParaPartida(l: Lobby, id: string): Lobby {
   return { ...l, participantes: l.participantes.map((p) => (p.id === id ? { ...p, fora: false } : p)) }
 }
 
-export const expulsar = (l: Lobby, id: string): Lobby => ({ ...l, participantes: l.participantes.filter((p) => p.id !== id) })
+export const expulsar = (l: Lobby, id: string): Lobby => ({ ...l, ultimoId: Math.max(l.ultimoId ?? 0, Number(id.slice(1)) || 0), participantes: l.participantes.filter((p) => p.id !== id) })
 
 export const mover = (l: Lobby, id: string, barco: number | null): Lobby => ({
   ...l,

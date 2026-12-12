@@ -141,7 +141,7 @@ export function Resultados({
                     </button>
                   ) : (
                     <button onClick={() => onTirar?.(p.id)} className="text-destructive h-9 rounded-lg border px-2 text-xs">
-                      Tirar da partida
+                      Expulsar da sala
                     </button>
                   ))}
               </li>
@@ -159,7 +159,7 @@ export function Resultados({
           )}
           {lobby.fase === 'jogo' && (
             <p className="text-muted-foreground text-xs leading-snug">
-              Tirar da partida serve para abandono ou problema técnico: o personagem passa a reagir pela simulação e a pessoa pode voltar quando quiser, para o mesmo barco e o mesmo personagem. Se sair quem comanda, abre sozinha uma nova votação do capitão.
+              Expulsar da sala serve para abandono ou problema técnico: o personagem passa a reagir pela simulação e a pessoa pode voltar quando quiser, para o mesmo barco e o mesmo personagem. Se sair quem comanda, abre sozinha uma nova votação do capitão.
             </p>
           )}
           {leituras.find((x) => x.barco === barco) ? (

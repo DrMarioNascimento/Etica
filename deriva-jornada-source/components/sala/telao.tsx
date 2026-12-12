@@ -82,6 +82,7 @@ export function Telao({ codigoInicial, embutido = false }: { codigoInicial: stri
       : barcos.length > 9 ? 'grid-cols-5' : barcos.length > 6 ? 'grid-cols-4' : 'grid-cols-3'
   return (
     <div ref={raiz} className={`bg-background flex flex-col overflow-hidden p-[2vmin] [&:fullscreen]:fixed [&:fullscreen]:inset-0 [&:fullscreen]:h-screen [&:fullscreen]:w-screen ${embutido ? 'absolute inset-0 h-full w-full [&>main]:origin-center [&>main]:scale-[0.7] [&:fullscreen>main]:scale-100' : 'fixed inset-0 h-dvh w-screen'}`}>
+      {lobby?.pausada && lobby.fase === 'jogo' && <div role="status" className="absolute inset-x-0 top-0 z-50 bg-background p-4 text-center font-bold">Partida pausada</div>}
       {/* papel de parede: a mesma ilha da abertura do jogo, desfocada ao fundo e nítida à direita */}
       <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}

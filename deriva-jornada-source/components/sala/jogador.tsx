@@ -171,7 +171,13 @@ export function Jogador({ codigoInicial, auto }: { codigoInicial: string; auto?:
       </Pagina>
     )
   }
-  if (lobby?.fase === 'jogo' && eu?.barco) return <Tripulante bot={!!auto} codigo={codigo} barco={eu.barco} eu={id} nomes={porBarco(lobby, eu.barco).map((p) => p.nome)} />
+  if (lobby?.fase === 'jogo' && eu?.barco) return <>
+    {lobby.pausada && <div role="status" className="bg-background fixed inset-0 z-[999] grid place-content-center p-4 text-center">
+      <h2 className="font-heading text-xl font-bold">Partida pausada</h2>
+      <p className="text-sm">Aguarde quem conduz retomar.</p>
+    </div>}
+    <div inert={Boolean(lobby.pausada)}><Tripulante bot={!!auto && !lobby.pausada} codigo={codigo} barco={eu.barco} eu={id} nomes={porBarco(lobby, eu.barco).map((p) => p.nome)} /></div>
+  </>
   const equipe = eu?.barco ? porBarco(lobby!, eu.barco) : []
   return (
     <Pagina>

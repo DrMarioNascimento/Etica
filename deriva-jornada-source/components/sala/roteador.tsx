@@ -19,18 +19,19 @@ type Rota =
   | { t: 'jogador'; codigo: string; auto?: string }
 
 /** Escolhe a tela pelo endereço: sem parâmetro é o modo solo; os demais são do modo tripulação. */
-export function Roteador() {
+export function Roteador({ simulador = false }: { simulador?: boolean } = {}) {
   const [salas, setSalas] = useState<boolean | null>(null)
   const [rota, setRota] = useState<Rota | null>(null)
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
-    if (q.has('professor')) setRota({ t: 'professor' })
+    if (simulador) setRota({ t: 'simulador' })
+    else if (q.has('professor')) setRota({ t: 'professor' })
     else if (q.has('simulador')) setRota({ t: 'simulador' })
     else if (q.has('telao')) setRota({ t: 'telao', codigo: q.get('telao') || '' })
     else if (q.has('sala')) setRota({ t: 'jogador', codigo: q.get('sala') || '', auto: q.get('auto') || undefined })
     else if (q.has('tripulacao')) setRota({ t: 'entrada' })
     else setRota({ t: 'solo' })
-  }, [])
+  }, [simulador])
   useEffect(() => {
     if (!rota || rota.t === 'solo') return
     let ativa = true

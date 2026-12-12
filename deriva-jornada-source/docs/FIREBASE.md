@@ -10,4 +10,4 @@ A Ética e o Lab RA usam a mesma autenticação Firebase, no projeto `deriva-328
 4. Preencha `deriva-jornada/sala-config.json` (e o modelo em `public/sala-config.json` no fonte) com a configuração Web pública: `edicao: "etica"`, `apiKey`, `authDomain`, `projectId` e `appId`. Até lá, Solo está disponível e as telas de rede mostram aviso. Não coloque chaves de serviço, tokens ou informações pessoais no Git.
 5. Teste no domínio Ética login, QR, entrada, reconexão e telão. O QR abre a Ética. Um código da coleção do Lab RA não deve abrir uma sala na nova edição.
 
-Rotas: `?tripulacao=1` entrada · `?professor=1` professor · `?sala=CÓDIGO` participante · `?telao=CÓDIGO` telão · `?simulador=1` simulador de aula.
+Rotas: `?tripulacao=1` entrada · `?professor=1` professor · `?sala=CÓDIGO` participante · `?telao=CÓDIGO` telão · `/simulador/` ensaio para docente autorizado que já criou uma sala própria ainda não iniciada. O endereço anterior `?simulador=1` mantém a mesma proteção.

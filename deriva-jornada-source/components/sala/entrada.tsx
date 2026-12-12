@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { BASE } from '@/lib/asset'
 import { normalizar } from '@/lib/sala/transporte'
@@ -8,12 +8,6 @@ import { BotaoProfessor, Cartao, Icone, Pagina, Topo } from './comum'
 
 export function Entrada() {
   const [codigo, setCodigo] = useState('')
-  const [nome, setNome] = useState('')
-  useEffect(() => {
-    try {
-      setNome(localStorage.getItem('deriva-nome') || '')
-    } catch {}
-  }, [])
   const ir = () => {
     const c = normalizar(codigo)
     if (c.length < 5) return
@@ -33,7 +27,7 @@ export function Entrada() {
           </div>
           <Icone nome="sala-participar" tam={56} />
         </div>
-        <p className="text-muted-foreground text-sm">Digite o código que aparece no telão. Não precisa de cadastro.</p>
+        <p className="text-muted-foreground text-sm">Digite o código mostrado por quem conduz ou no telão. Não precisa de cadastro.</p>
         <input
           value={codigo}
           onChange={(e) => setCodigo(normalizar(e.target.value))}
@@ -42,10 +36,11 @@ export function Entrada() {
           autoComplete="off"
           autoCapitalize="characters"
           aria-label="Código da sala"
+          onKeyDown={(e) => { if (e.key === 'Enter') ir() }}
           className="bg-background/60 h-14 w-full rounded-xl border px-4 text-center font-mono text-2xl tracking-[0.4em] uppercase"
         />
         <Button size="lg" className="h-12 w-full text-base" disabled={normalizar(codigo).length < 5} onClick={ir}>
-          Continuar
+          Entrar
         </Button>
       </Cartao>
       <Cartao escuro>
@@ -59,21 +54,16 @@ export function Entrada() {
         <p className="text-muted-foreground text-sm">Crie a sala e conduza pelo celular. No PC ou na TV da sala, abra o telão com o código.</p>
         <BotaoProfessor href={`${BASE}/?professor=1`} />
         <a
-          href={`${BASE}/?telao=1`}
+          href={`${BASE}/?telao=`}
           className="flex h-12 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/5 text-sm font-medium shadow-[inset_0_1px_0_#ffffff2b,0_4px_0_var(--edge)] active:translate-y-[3px]"
         >
           <Icone nome="sala-telao" tam={28} />
           Abrir telão
         </a>
-        <a href={`${BASE}/?simulador=1`} className="text-muted-foreground flex items-center justify-center gap-2 text-center text-xs underline underline-offset-4">
-          <Icone nome="sala-simulador" tam={22} />
-          Simulador de aula (testar no PC sem a turma)
-        </a>
       </Cartao>
       <a href={`${BASE}/`} className="text-muted-foreground text-center text-sm underline underline-offset-4">
         Voltar ao modo solo
       </a>
-      <span className="hidden">{nome}</span>
     </Pagina>
   )
 }

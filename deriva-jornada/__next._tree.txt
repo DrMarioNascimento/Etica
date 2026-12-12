@@ -1,5 +1,5 @@
-:HL["/deriva-jornada/_next/static/media/13971731025ec697-s.p.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
-:HL["/deriva-jornada/_next/static/media/7126c0d1a3fbc117-s.p.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
-:HL["/deriva-jornada/_next/static/css/74bd874901d7663d.css","style"]
+:HL["/deriva-jornada/_next/static/chunks/3h42g-53bvfml.css","style"]
+:HL["/deriva-jornada/_next/static/media/660acf689794c992-s.p.2_mbdogr7ni8i.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
+:HL["/deriva-jornada/_next/static/media/ccec9650a2860370-s.p.1n39pr48h_zbv.woff2","font",{"crossOrigin":"","type":"font/woff2"}]
 1:[["children",{"s":"__PAGE__","h":160}]]
-0:{"b":"HKXo12E3UeXX3lebAi7bk","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"PFimy4TjJSXftxXjqFJF_","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
