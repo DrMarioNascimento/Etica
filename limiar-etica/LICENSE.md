@@ -1,16 +1,16 @@
-# Laboratório do Pesquisar RA — Licença Proprietária de Uso Educacional
+# Limiar Ético — Licença Proprietária de Uso Educacional
 
 Copyright © 2026 Mário César Nascimento. Todos os direitos reservados.
 
 ## Titularidade
 
-O projeto **Laboratório do Pesquisar RA**, incluindo seu código-fonte, modelos originais, elementos visuais, textos, experiências de realidade aumentada, organização didática e demais componentes originais, é criação intelectual de **Mário César Nascimento**.
+O projeto **Limiar Ético**, nesta edição independente de Ética Interativa, incluindo seu código-fonte, modelos originais, elementos visuais, textos, experiências interativas, organização didática e demais componentes originais, é criação intelectual de **Mário César Nascimento**. Aplica-se também a [Licença de Uso Educacional Restrito de Ética Interativa](../LICENSE.md) aos componentes originais desta edição.
 
 A publicação deste repositório não constitui cessão, transferência, renúncia de direitos autorais nem licença de código aberto.
 
 ## Materiais de terceiros
 
-Modelos, atlas, bibliotecas, fontes ou outros componentes de terceiros permanecem sujeitos às respectivas licenças e aos créditos próprios. Consulte o registro histórico `CREDITOS_ATLAS.md` (fora da árvore atual) quando aplicável. Esta licença não concede direitos pertencentes a terceiros.
+Modelos, atlas, bibliotecas, fontes ou outros componentes de terceiros permanecem sujeitos às respectivas licenças e aos créditos próprios. Consulte os avisos locais das [fontes](um-dia/fontes/) e da [biblioteca de exportação](um-dia/vendor/), bem como outros créditos de terceiros quando aplicáveis. Esta licença não concede direitos pertencentes a terceiros.
 
 ## Uso permitido
 
@@ -46,7 +46,11 @@ O projeto é disponibilizado para fins educacionais e demonstrativos, no estado 
 Todos os direitos não expressamente concedidos permanecem reservados.
 
 
-## Registro histórico — Corpo em ação
+## Anexo histórico da licença de origem (Lab-RA)
+
+Os registros abaixo pertencem ao contexto anterior da biblioteca de origem. São preservados para rastreabilidade e não constituem inventário de recursos ou condições de acesso da edição individual do Limiar Ético.
+
+### Registro histórico — Corpo em ação
 
 A experiência `integracao/` não integra a biblioteca atual. O registro de autoria e créditos abaixo é histórico; não representa uma entrada disponível neste repositório.
 
@@ -77,3 +81,9 @@ Esta revisão documenta o escopo e a disponibilidade atuais; preserva os titular
 Inventário de acessos: https://www.drmarionascimento.com.br/#acesso-publico
 
 **English — scope and availability, October 24, 2026:** The library and copied benches retain origin authorship and licenses. Copying a game into an experimental library does not open it to public participation. Existing ownership, grants, restrictions and third-party terms are preserved; public access does not mean open source.
+
+## Revisão documental — 12 de dezembro de 2026
+
+Identifica a edição independente **Limiar Ético — Ética Interativa**, incluindo os nove contextos narrativos, decisões, consultas, retomadas, gráficos, balanço, síntese, materiais e documentação próprios. O mapa mental publicado na página de Ética é descrito na licença principal. A entrada pública é [um-dia/](um-dia/). Acesso público não equivale a autorização de cópia ou código aberto. Os termos de uso existentes, os créditos históricos e as licenças de terceiros permanecem preservados.
+
+**English:** This notice identifies the standalone Limiar Ético edition in Ética Interativa. Existing grants, restrictions and third-party terms are unchanged; the Lab-RA records above are historical provenance.

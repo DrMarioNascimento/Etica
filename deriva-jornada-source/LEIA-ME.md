@@ -19,3 +19,10 @@ Scripts de auditoria: `scripts/audit-texts.ts`, `scripts/scene-check.ts`, `scrip
 Esta pasta não substitui `deriva/` (versão 3D anterior).
 
 Licença: [aviso da edição](LICENSE.md) e [licença do repositório](../LICENSE.md).
+
+## Revisão de manutenção — 12/12/2026
+
+- A [base ética e escrita](docs/BASE_ETICA_E_ESCRITA.md) e as [regras de sala](docs/SALA.md) orientam alterações no código e nas narrativas.
+- O [mapa mental da edição](../assets/mapas/deriva-etica.webp) está disponível na seção de mapas do portal de Ética.
+- A configuração `next.config.mjs` exporta um site estático e usa `NEXT_PUBLIC_BASE_PATH`. Como `ignoreBuildErrors` está habilitado, um build sozinho não comprova a correção de tipos: convém executar `pnpm exec tsc --noEmit` e os scripts de auditoria pertinentes antes de publicar.
+- A revisão atual conferiu a documentação e o código existente; não executou novamente a compilação, os testes de partida ou as sessões reais com Firebase.

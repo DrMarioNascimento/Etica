@@ -20,3 +20,7 @@ O docente conduz a sala; estudantes participam pelo celular e o telão acompanha
 A edição de Ética Interativa partiu da cópia de publicação trazida de `lab-ra/mosaico-vila-etica` (commit `8e92156`, 15/11/2026). Esta pasta mantém a edição publicada no site de Ética; mudanças no Lab RA não a atualizam automaticamente.
 
 Consulte o [aviso de licença desta edição](LICENSE.md), a [licença de Ética Interativa](../LICENSE.md) e os avisos SIL OFL das [fontes locais](assets/fontes/).
+
+## Revisão documental — 12/12/2026
+
+A entrada pública oferece participação com código; a página do professor tem acesso reservado e o telão é uma entrada própria. [Mapa mental da edição](../assets/mapas/mosaico-vila-etica.webp) na página de Ética. A documentação distingue o resultado real registrado na partida de leituras alternativas simuladas, sem nota moral. A conferência desta revisão foi estática/documental; não foram reexecutados testes de salas reais.

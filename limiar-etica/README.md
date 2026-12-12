@@ -24,3 +24,16 @@ A suíte cobre o motor, as escolhas das nove histórias, os indicadores, o Balan
 - `docs/SALA-ao-vivo-v0.1.md`: documentação histórica da sala ao vivo. Os endereços antigos do simulador abrem a atividade individual.
 
 A edição do Ética Interativa reúne a atividade solo, as fontes, os ícones e a biblioteca de exportação neste diretório. Os arquivos históricos de sala são preservados como referência. A entrada pública e o jogo usam somente os recursos locais.
+
+## Fluxo atual e fechamento — revisão de 12/12/2026
+
+- As alternativas são embaralhadas. Quando há informação adicional, a consulta aparece entre as alternativas no mesmo padrão visual; abrir o bilhete não confirma uma escolha. O estudante ainda precisa tomar a decisão.
+- O registro de consulta distingue informação disponível, informação aberta antes da escolha e cenas sem oportunidade de consulta. Retomadas comparam situações equivalentes antes e depois do dia.
+- O fechamento reúne Balanço, Curvas, Decisões, Síntese e Aplicar. O radar representa as cinco lentes do roteiro (Utilitarismo, Virtudes, Intenção, Existencialismo e Complexidade), não uma avaliação clínica ou nota de caráter.
+- O [mapa mental](../assets/mapas/limiar-etico.webp) integra a página principal de Ética.
+
+A revisão confrontou o código de `app.js`, os dados e os testes existentes; os testes não foram reexecutados nesta atualização documental.
+
+## Autoria e licença
+
+Edição independente de Ética Interativa, de **Mário César Nascimento, PhD**. Consulte o [aviso local](LICENSE.md), a [licença principal](../LICENSE.md) e os avisos de terceiros em [fontes](um-dia/fontes/) e [vendor](um-dia/vendor/).

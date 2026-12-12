@@ -195,3 +195,13 @@ Os termos acima abrangem os componentes **originais** das edições do **DERIVA 
 Fontes e dependências de terceiros conservam seus termos próprios. Para as fontes Sora e JetBrains Mono do Mosaico, consulte os [avisos OFL locais](mosaico-vila-etica/assets/fontes/). As dependências de software do DERIVA estão no [manifesto](deriva-jornada-source/package.json) e no [arquivo de versões](deriva-jornada-source/pnpm-lock.yaml), sem relicenciamento por este documento.
 
 **English — documentation update, December 10, 2026:** These terms cover the original components of the DERIVA and Mosaico Vila Ética editions maintained in this repository, including their closing reports. Room access is operational. This update does not change existing permissions or restrictions or replace third-party terms.
+
+## Revisão documental — 12 de dezembro de 2026
+
+A identificação do escopo inclui, além das atividades já descritas, a edição individual do **Limiar Ético**, o **Dilema do Bonde — Maquete 3D e Realidade Aumentada** e os mapas mentais originais publicados na página de Ética Interativa (inclusive Limiar Ético, DERIVA Ética, Comitê de Ética Profissional e Mosaico Vila Ética). A referência ao Comitê não transfere a titularidade ou modifica as condições da aplicação em seu repositório separado.
+
+O escopo refere-se somente a componentes originais e direitos do titular. Permanecem preservados os termos de terceiros, incluindo as fontes Inter e Fraunces e a biblioteca de exportação html2canvas do Limiar Ético (avisos em [fontes](limiar-etica/um-dia/fontes/) e [vendor](limiar-etica/um-dia/vendor/)), Three.js e MindAR (avisos em [vendor](dilema-bonde-3d/vendor/)) e o aviso da [fonte de RA](dilema-bonde-3d/ar/fonte-ra-LICENSE.txt). A interface de RA também identifica o 8th Wall Engine e remete à [licença do fornecedor](https://github.com/8thwall/engine/blob/main/LICENSE). Consulte os avisos aplicáveis a cada componente; nenhuma licença de terceiro é substituída por esta revisão.
+
+Esta atualização é documental: não altera titularidade, permissões, restrições, direitos de terceiros nem as condições operacionais de acesso às atividades.
+
+**English — documentation update, December 12, 2026:** The scope inventory includes original components of Limiar Ético (solo), the Trolley Problem 3D/AR edition and the published mind maps. The Committee remains a separate application. Third-party materials retain their own terms. This revision does not change existing ownership, grants or restrictions.

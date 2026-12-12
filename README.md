@@ -14,18 +14,27 @@ Atividades formativas de Ética e Deontologia da Educação Física, por histór
 
 Documentação: [Limiar Ético](limiar-etica/README.md) · [DERIVA Ética](deriva-jornada-source/LEIA-ME.md) · [Mosaico Vila Ética](mosaico-vila-etica/README.md) · [licença do repositório](LICENSE.md).
 
-## Disponibilidade — 24 de outubro de 2026
+## Disponibilidade das atividades — revisão documental de 12 de dezembro de 2026
 
 | Entrada | Conteúdo atual | Acesso |
 |---|---|---|
 | [Dilema do Bonde](https://etica.drmarionascimento.com.br/dilema-bonde/) | Simulação para computador e discussão por cinco perspectivas éticas | Público, sem cadastro |
 | [Bonde para celular](https://etica.drmarionascimento.com.br/dilema-bonde-mobile/) | Versão adaptada à tela do smartphone | Público, sem cadastro |
-| [Abrir Casos Éticas 1](https://etica.drmarionascimento.com.br/casos-eticos/) | 60 casos, perspectivas, investigação, consequências e caderno de jornada | Público, sem cadastro |
-| [Abrir Casos Éticas 2](https://etica.drmarionascimento.com.br/historias-eticas/) | 13 histórias, 80 capítulos e 152 decisões | Público, sem cadastro |
-| [Abrir Casos Éticas 3](https://etica.drmarionascimento.com.br/percursos-eticos/) | Percursos modulares; 12 histórias e seis temas | Revisão do professor, com Google autorizado |
+| [Dilema do Bonde — Maquete 3D e RA](https://etica.drmarionascimento.com.br/dilema-bonde-3d/) · [Entrada RA](https://etica.drmarionascimento.com.br/dilema-bonde-3d/ar/) | Maquete interativa e experiência em realidade aumentada, conforme o dispositivo | Público; a RA depende da compatibilidade do aparelho e navegador |
+| [Abrir Casos Éticos 1](https://etica.drmarionascimento.com.br/casos-eticos/) | 60 casos, perspectivas, investigação, consequências e caderno de jornada | Público, sem cadastro |
+| [Abrir Casos Éticos 2](https://etica.drmarionascimento.com.br/historias-eticas/) | 13 histórias, 80 capítulos e 152 decisões | Público, sem cadastro |
+| [Abrir Casos Éticos 3](https://etica.drmarionascimento.com.br/percursos-eticos/) | Percursos modulares; 12 histórias e seis temas | Revisão do professor, com Google autorizado |
 | [Comitê de Ética Profissional](https://comite-etica.drmarionascimento.com.br/) | Deliberação em turma, em aplicação separada | Professor autorizado cria a sala; turma por código/QR |
 
-O card Casos Éticos mantém o mapa mental e os três botões numerados. Casos 3 permanece com cadeado. O acesso direto à rota também exige a conta docente na interface. As versões do Bonde estão disponíveis ao público, sem o aviso antigo de construção/testes.
+A tabela de jogos em destaque acima complementa este inventário. O card Casos Éticos mantém o mapa mental e os três botões numerados. Casos 3 permanece com cadeado. O acesso direto à rota também exige a conta docente na interface. As versões do Bonde estão disponíveis ao público, sem o aviso antigo de construção/testes.
+
+## Limiar Ético — consulta, escolha e reflexão
+
+Atividade solo com nove contextos profissionais e acadêmicos. A informação adicional, quando disponível, aparece entre as alternativas com o mesmo estilo de botão; ao abrir, transforma-se em um bilhete de consulta e a decisão continua a cargo do estudante. As alternativas são apresentadas em ordem embaralhada. O motor registra a consulta antes da decisão e distingue cenas sem informação disponível das oportunidades não utilizadas. No fechamento, as abas Balanço, Curvas, Decisões, Síntese e Aplicar apoiam a reflexão. O radar de lentes éticas e a comparação de retomadas descrevem registros da atividade, não diagnosticam personalidade nem estabelecem uma nota moral. [Documentação e testes](limiar-etica/README.md).
+
+## Mapas mentais
+
+A [seção de mapas da página inicial](https://etica.drmarionascimento.com.br/#mapas) reúne Fundamentos da Ética, Dilema do Bonde, Como usar o simulador, Casos Éticos, Limiar Ético, DERIVA Ética, Comitê de Ética Profissional e Mosaico Vila Ética. Os quatro mapas mais recentes têm arquivos locais em [`assets/mapas/`](assets/mapas/). São recursos de estudo e reflexão, não respostas antecipadas às decisões das narrativas.
 
 ## Casos Éticos 1
 
@@ -55,6 +64,10 @@ A página principal usa a identidade roxa da Ética, cards e botões com profund
 
 ## Verificação e manutenção
 
+Revisão de 12/12/2026: inventário conferido contra `index.html`, documentação e arquivos de código das atividades. Esta conferência é documental/estática; não implica nova execução da suíte, teste de câmera, login real, sala multiplayer ou validação em todos os dispositivos.
+
+Para Limiar Ético, consulte `limiar-etica/README.md`; para DERIVA, `deriva-jornada-source/LEIA-ME.md`; para Mosaico Vila Ética, `mosaico-vila-etica/README.md`. O Comitê permanece em projeto próprio.
+
 Consulte o [relatório de auditoria de 24/10/2026](auditoria/relatorio-2026-10-24.md), com os resultados e seus limites. Foram simulados 672 percursos de Casos 1, 39 de Casos 2 e 216 de Casos 3, além de combinações dos motores e fluxos do Bonde. A inspeção visual em navegador real, login Google real e sessões entre dispositivos não foram concluídos nessa auditoria; a revisão documental não substitui essas verificações.
 
 Testes relevantes, com `jsdom` disponível para os testes de DOM:
@@ -74,4 +87,4 @@ As páginas são HTML/CSS/JavaScript, com recursos compartilhados e algumas depe
 
 **Mário César Nascimento, PhD.** [Licença de Uso Educacional Restrito](LICENSE.md). Acesso público permite o uso funcional educacional previsto; não concede licença aberta para copiar, adaptar ou republicar código, casos, narrativas, ícones, vídeos ou outros componentes. Bibliotecas, fontes e recursos de terceiros preservam suas próprias licenças.
 
-**English:** Trolley Problem (desktop/mobile) and Ethical Cases 1 and 2 are publicly available. Ethical Cases 3 remains restricted to teacher review. The separate Ethics Committee requires an authorized host and room-code participation. Educational use follows LICENSE.md; public access does not mean open source.
+**English:** Trolley Problem (desktop/mobile/3D/AR), Ethical Cases 1 and 2, Limiar Ético (solo) and DERIVA (solo) are publicly available; DERIVA crew mode and Mosaico Vila Ética use teacher-led rooms. AR depends on device and browser compatibility. The homepage includes mind maps for study and reflection. Ethical Cases 3 remains restricted to teacher review. The separate Ethics Committee requires an authorized host and room-code participation. Educational use follows LICENSE.md; public access does not mean open source.
