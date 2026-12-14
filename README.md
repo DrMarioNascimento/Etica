@@ -1,5 +1,11 @@
 # Ética Interativa
 
+## Identidade editorial — 14/12/2026
+
+**Assinatura institucional:** © Prof. Mário César Nascimento, PhD · Ética Interativa. Nos jogos expressamente vinculados ao **Universo MOSAICO**, acrescenta-se a identidade **Studio Dragon Games · Universo MOSAICO · Criação e Desenvolvimento**, mantendo a identificação disciplinar e a autoria específica de cada obra. O selo não se aplica automaticamente a outros simuladores ou jogos.
+
+As titularidades, autorizações, restrições, referências e créditos existentes permanecem inalterados.
+
 Atividades formativas de Ética e Deontologia da Educação Física, por histórias, investigação, consequências e reflexão. **Deliberar não é achar resposta automática: é justificar uma decisão responsável.**
 
 [**Abrir Ética Interativa**](https://etica.drmarionascimento.com.br/) · [Recursos públicos do autor](https://www.drmarionascimento.com.br/#acesso-publico)

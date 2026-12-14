@@ -1,5 +1,7 @@
 # Mosaico Vila Ética
 
+**Studio Dragon Games · Universo MOSAICO · Ética Interativa**. Criação e Desenvolvimento: Prof. Mário César Nascimento, PhD. A identidade editorial não altera titularidade, créditos ou permissões de uso.
+
 [Abrir o Mosaico Vila Ética](https://etica.drmarionascimento.com.br/mosaico-vila-etica/)
 
 Jogo formativo de Ética para turma: a sala é uma vila, os grupos são famílias e suas decisões mudam a distribuição de patrimônio, a mata e os bens coletivos. O glossário contextualiza os conceitos; o Momento do Lazer faz parte da experiência.
