@@ -33,6 +33,7 @@ export default function RootLayout({
     <html lang="pt-BR" className={`${display.variable} ${body.variable} bg-background dark`}>
       <body className="antialiased" style={{ ['--bg-img' as string]: `url(${asset('/images/abertura-ilha.webp')})` }}>
         {children}
+        <footer data-assinatura-autoral="2026-12" style={{padding:'0.35rem 0.6rem',fontSize:'0.72rem',lineHeight:'1.4',textAlign:'center',opacity:0.85}}>© Prof. Mário César Nascimento, PhD · Ética Interativa</footer>
       </body>
     </html>
   )
