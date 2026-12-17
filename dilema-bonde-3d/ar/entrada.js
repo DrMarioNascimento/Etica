@@ -1,3 +1,4 @@
+import { retornoNativo } from './retorno.js?v=20261217';
 import {qualidadeInicial,erroEntrada,prepararComAlternativa,marcadorCarga} from '../js/entrada-comum.js?v=20261210-entrada1';
 const $=id=>document.getElementById(id);
 const params=new URLSearchParams(location.search);
@@ -35,8 +36,10 @@ if(nativo){
     finally{ocupado=false;}
   }
   let aberto=false;
+  const registrar = retornoNativo($('nativo'));
   link.addEventListener('click',evento=>{
     aberto=true;
+    registrar(ultimo);
     try{
       if(window.top!==window && window.top.document) {
         evento.preventDefault();
@@ -91,7 +94,7 @@ if(nativo){
         if(app){
           await app.prepararNova({...partida,qualidade:app.qualidade});
         }else{
-          const mod=await import('./web.js?v=20261210-entrada1');
+          const mod=await import('./web.js?v=20261217');
           app=await prepararComAlternativa({
             qualidade:atual,
             informar:t=>{leve=true;informar(t);},

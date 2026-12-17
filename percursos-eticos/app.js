@@ -1,64 +1,129 @@
-import {motto,themes,cases,dossier,followups} from './data.mjs';
+import {casos, themes} from './cenas.mjs?v=20261217';
 const app=document.querySelector('#app');
-const state={screen:'themes',selected:[],page:0,caseId:null,step:0,notes:{},choice:null,follow:null,answers:{},classification:[]};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const btn=(label,action,secondary=false,attrs='')=>`<button type="button" data-action="${action}" class="${secondary?'secondary':''}" ${attrs}>${label}</button>`;
-const notice=()=>`<aside class="notice">${motto}</aside>`;
-const current=()=>cases.find(c=>c.id===state.caseId);
-const selectedModules=()=>dossier(current(),state.selected).filter(t=>t.investigate);
-const fields=[['facts','Quais fatos e incertezas sustentam sua decisão?'],['people','Quem é afetado e que vulnerabilidades ou relações de poder existem?'],['duties','Que direitos, deveres e cuidados precisam ser respeitados?'],['alternatives','Que alternativa você rejeitou e por quê? Compare benefícios, danos e valores.'],['responsibility','Que evidências sustentam sua hipótese sobre a conduta? O que falta saber?'],['plan','O que você manteria ou mudaria? Quem acompanha, quando e com quais critérios?']];
-function heading(k,title){return `<p class="eyebrow">${k}</p><h1>${esc(title)}</h1>`;}
-function render(focus=true){
-let html='';
-if(state.screen==='themes'){
-html=heading('Percursos Éticos','Por onde você quer investigar?')+'<p>Escolha um ou mais temas. Depois, entre em uma história e acompanhe as consequências das suas decisões.</p>'+notice()+`<details id="theme-menu"><summary>Escolher temas · <span id="count">${state.selected.length}</span> selecionado(s)</summary><fieldset class="theme-list"><legend>Temas para investigar</legend>${themes.map(t=>`<label class="theme-label"><input type="checkbox" data-theme="${t.id}" ${state.selected.includes(t.id)?'checked':''}><span><strong>${esc(t.title)}</strong><small>${esc(t.description)}</small></span></label>`).join('')}</fieldset><div class="actions">${btn('Selecionar todos','all',true)}${btn('Limpar','clear',true)}</div></details><div id="chips" class="chips">${chips()}</div><p class="muted">Os temas não selecionados entram como informações fornecidas pelo caso. Nenhum tema é obrigatório. Suas respostas ficam apenas nesta sessão; exporte o registro ao concluir.</p><div class="actions">${btn('Escolher uma história →','stories',false,state.selected.length?'':'disabled')}</div>`;
-}else if(state.screen==='stories'){
-const first=state.page*4;
-html=heading('Escolha do contexto','Qual história você quer explorar?')+'<p>Escolha uma história. Todas estão disponíveis para você.</p>'+`<div class="grid">${cases.slice(first,first+4).map(c=>`<article class="card"><h2>${esc(c.title)}</h2><p>${esc(c.description)}</p>${btn('Entrar na história','case',false,`data-id="${c.id}"`)}</article>`).join('')}</div><nav class="pagination" aria-label="Páginas de histórias">${btn('← Anterior','prev',true,state.page===0?'disabled':'')}<span role="status">${first+1}–${first+4} de 12<br>Página ${state.page+1} de 3</span>${btn('Próxima →','next',true,state.page===2?'disabled':'')}</nav>${btn('← Alterar temas','themes',true)}`;
-}else if(state.screen==='context'){
-const c=current(),supplied=dossier(c,state.selected).filter(t=>!t.investigate);
-html=heading('Seu contexto',c.title)+`<div class="panel"><p>${esc(c.opening)}</p><strong>Objetivo:</strong> construir uma decisão justificável, acompanhar seus efeitos e rever a conduta quando necessário.</div>${supplied.length?`<section class="panel"><h2>Informações fornecidas pelo caso</h2><p class="muted">Estes temas não foram selecionados para investigação.</p>${supplied.map(t=>`<p><strong>${esc(t.title)}:</strong> ${esc(t.fact)}</p>`).join('')}</section>`:''}<p>Você investigará ${state.selected.length} tema(s). As pistas são partes de um caso fictício; não estabelecem, sozinhas, diagnóstico ou responsabilidade jurídica.</p><div class="actions">${btn('Começar investigação →','investigate')}${btn('← Outras histórias','stories',true)}</div>`;
-}else if(state.screen==='investigate'){
-const mods=selectedModules(),t=mods[state.step];
-html=heading(`Investigação ${state.step+1} de ${mods.length}`,t.title)+`<progress value="${state.step+1}" max="${mods.length}" aria-label="Progresso da investigação"></progress><p>${esc(t.prompt)}</p><details id="clue"><summary>Consultar pista do caso</summary><p class="fact">${esc(t.fact)}</p></details>${t.id==='deveres'?'<details><summary>Apoio conceitual</summary><p>Imperícia: insuficiência do preparo técnico necessário. Imprudência: agir sem a cautela exigida. Negligência: deixar de cumprir um dever de cuidado. As hipóteses podem coexistir; um resultado ruim não prova nenhuma delas por si só. Examine também dever, possibilidade de agir e contexto.</p></details>':''}<label class="field" for="note">Sua leitura da pista</label><textarea id="note" placeholder="Relacione a evidência à pergunta. Indique o que ainda não é possível concluir.">${esc(state.notes[t.id]||'')}</textarea><p id="validation" class="error" role="alert"></p><div class="actions">${btn(state.step===mods.length-1?'Comparar caminhos →':'Próximo tema →','advance')}${btn('← Voltar','back-investigation',true)}</div>`;
-}else if(state.screen==='decision'){
-const c=current();html=heading('Bifurcação','Que caminho você escolhe?')+notice()+`<p>${esc(c.opening)}</p><details><summary>Rever o dossiê e suas anotações</summary>${dossier(c,state.selected).map(t=>`<h3>${esc(t.title)}</h3><p>${esc(t.fact)}</p>${state.notes[t.id]?`<p class="fact">Sua leitura: ${esc(state.notes[t.id])}</p>`:''}`).join('')}</details><div class="branches">${c.choices.map((x,i)=>`<button class="branch" data-action="choose" data-index="${i}"><strong>Caminho ${i+1}</strong><br>${esc(x)}</button>`).join('')}</div><div class="actions">${btn('← Rever investigação','last-investigation',true)}</div>`;
-}else if(state.screen==='outcome'){
-const c=current();html=heading('Desdobramento','A história continua')+`<ol class="path"><li>${esc(c.title)}</li><li>Caminho ${state.choice+1}</li><li>Nova informação</li></ol><div class="panel"><h2>Sua decisão</h2><p>${esc(c.choices[state.choice])}</p><h2>O que aconteceu neste cenário</h2><p>${esc(c.outcomes[state.choice])}</p><small>Este é um desdobramento narrativo possível, não uma previsão inevitável.</small></div><h2>Como você responde à nova informação?</h2><div class="branches">${followups.map((f,i)=>`<button class="branch" data-action="follow" data-index="${i}">${esc(f.title)}</button>`).join('')}</div>`;
-}else if(state.screen==='reflection'){
-html=heading('Decisão fundamentada','Justifique e planeje o acompanhamento')+notice()+`<div class="panel"><strong>${esc(followups[state.follow].title)}</strong><p>${esc(followups[state.follow].text)}</p></div><fieldset><legend>Hipóteses de conduta para discutir (podem coexistir)</legend>${['Negligência','Imprudência','Imperícia','Não há evidência suficiente','Não identifico essas falhas na conduta analisada'].map(x=>`<label class="theme-label"><input type="checkbox" data-classification="${x}" ${state.classification.includes(x)?'checked':''}>${x}</label>`).join('')}</fieldset><p class="muted">Indique se analisa a conduta inicial do caso ou uma decisão que você tomou. A seleção não é uma sentença nem um diagnóstico moral.</p>${fields.map(([id,label])=>`<label class="field" for="${id}">${label}</label><textarea id="${id}" data-answer="${id}">${esc(state.answers[id]||'')}</textarea>`).join('')}<p id="validation" class="error" role="alert"></p><div class="actions">${btn('Concluir registro →','finish')}${btn('← Rever resposta ao desdobramento','outcome',true)}</div>`;
-}else if(state.screen==='report'){
-html=heading('Percurso concluído','Seu registro de deliberação')+`<p>O registro está pronto para discussão com o professor. A atividade verifica o preenchimento, mas não atribui nota automática às suas justificativas.</p><div class="panel report-block">${esc(report())}</div><details><summary>Conferência para discussão</summary><p>Distinga fatos e julgamentos; sustente as hipóteses com evidências; considere as pessoas afetadas; confronte alternativas; reconheça limites e estabeleça acompanhamento. Uma justificativa escrita não torna toda conduta aceitável: confronte-a com os deveres e as evidências.</p></details><div class="actions">${btn('Baixar registro (.txt)','download')}${btn('Imprimir / salvar PDF','print',true)}${btn('Rever justificativa','reflection',true)}${btn('Explorar outro caminho','decision',true)}${btn('Nova história','new',true)}</div>`;
+const btn=(label,action,id='',secondary=false)=>`<button type="button" data-action="${action}" data-id="${id}" class="${secondary?'secondary':''}">${esc(label)}</button>`;
+const fields=[
+ ['motivo','O que eu queria fazer? Por que isso me importava?'],
+ ['facts','Quais fatos eu tinha? O que só descobri depois?'],
+ ['people','Quem sentiu os efeitos da minha decisão? O que eu ouviria no lugar dessa pessoa?'],
+ ['duties','O que cabia a mim? O que eu realmente podia fazer ou deixar de fazer?'],
+ ['alternatives','Que outro caminho considerei? De que abri mão?'],
+ ['responsibility','Que efeito eu pretendia produzir? Que consequência eu previa, mesmo sem desejá-la?'],
+ ['plan','O que eu manteria ou mudaria? Quem acompanharia o resultado e quando?']
+];
+const hipoteses=['Negligência','Imprudência','Imperícia','Faltam evidências','Não identifico essas falhas'];
+const fontes=['Registro','Relato','Circunstâncias'];
+const titulo=i=>i?'Revisão '+i:'Primeira passagem';
+let page=0,c,screen,attempts=[],selected=0,seen=new Set(),first;
+const active=()=>attempts[selected];
+function heading(k,title){return `<p class="eyebrow">${esc(k)}</p><h1>${esc(title)}</h1>`;}
+function catalogo(){
+ const total=Math.ceil(casos.length/4);
+ return heading('Casos Éticos 3','Escolha uma situação')+`<div class="grid">${casos.slice(page*4,page*4+4).map(o=>
+   `<article class="card"><h2>${esc(o.title)}</h2><p>${esc(o.opening)}</p>${btn('Entrar na cena','case',o.id)}</article>`).join('')}</div>
+   <nav class="pagination" aria-label="Histórias">${page?btn('Anterior','page',page-1,true):''}<span>${page+1} de ${total}</span>${page+1<total?btn('Próxima','page',page+1,true):''}</nav>`;
 }
-app.innerHTML=html+references();if(focus){app.focus();window.scrollTo({top:0,behavior:'instant'});}
-/* progressão explicativa: uma janela por etapa (guia.js + guia-etapas.js) */
-if(window.guiarPercursos)window.guiarPercursos(state.screen);
+function opcoes(items,action){
+ const ids=items.map((_,i)=>i);
+ for(let j=ids.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[ids[j],ids[k]]=[ids[k],ids[j]];}
+ return `<div class="branches">${ids.map(i=>`<button type="button" class="branch" data-action="${action}" data-id="${i}">${esc(items[i][0])}</button>`).join('')}</div>`;
 }
-function chips(){return themes.filter(t=>state.selected.includes(t.id)).map(t=>`<span class="chip">${esc(t.title)}</span>`).join('');}
-function references(){return `<details class="no-print"><summary>Base teórica e orientações</summary><p>Materiais de aula do Prof. Mário César Nascimento (2026): Ética e Deontologia da Educação Física; Ética do Profissional de Saúde. Leitura complementar: Tojal, Da Costa e Beresford, <em>Ética profissional em Educação Física</em> (2004).</p><p>As perguntas mobilizam ética das virtudes, deontologia, consequências, cuidado, justiça e complexidade. Temas não selecionados são fornecidos como fatos, sem antecipar um veredicto.</p><p>Referência normativa: <a href="https://www.confef.org.br/resolucoes/592" target="_blank" rel="noopener noreferrer">Código de Ética Profissional — Resolução CONFEF nº 508/2023</a>, que revogou a nº 307/2015. O livro de 2004 é referência teórica e histórica, não fonte de normas vigentes. A apuração jurídica de situações reais exige análise própria.</p></details>`;}
-function report(){const c=current();return `PERCURSOS ÉTICOS\n${motto}\n\nHistória: ${c.title}\nTemas: ${themes.filter(t=>state.selected.includes(t.id)).map(t=>t.title).join('; ')}\n\nDOSSIÊ\n${dossier(c,state.selected).map(t=>`${t.title} (${t.investigate?'investigado':'fornecido'})\n${t.fact}${state.notes[t.id]?'\nSua leitura: '+state.notes[t.id]:''}`).join('\n\n')}\n\nDECISÃO\n${c.choices[state.choice]}\n\nDESDOBRAMENTO\n${c.outcomes[state.choice]}\n\nRESPOSTA\n${followups[state.follow].title}\n${followups[state.follow].text}\n\nHipóteses: ${state.classification.join('; ')||'Não selecionadas'}\n\n${fields.map(([id,label])=>label+'\n'+state.answers[id]).join('\n\n')}\n\nRegistro para discussão docente; sem nota automática.\n© Prof. Mário César Nascimento, PhD · Ética Interativa\nSituações e personagens fictícios, criados para aprendizagem e discussão. Semelhanças com pessoas, instituições ou fatos reais são coincidência. Não há resposta pronta: a atividade não avalia quem participa nem substitui orientação profissional ou jurídica.`;}
-function error(message){document.querySelector('#validation').textContent=message;}
-app.addEventListener('input',e=>{if(e.target.id==='note')state.notes[selectedModules()[state.step].id]=e.target.value;if(e.target.dataset.answer)state.answers[e.target.dataset.answer]=e.target.value;});
-app.addEventListener('change',e=>{
-if(e.target.dataset.theme){state.selected=Array.from(app.querySelectorAll('[data-theme]:checked')).map(x=>x.dataset.theme);document.querySelector('#count').textContent=state.selected.length;document.querySelector('#chips').innerHTML=chips();app.querySelector('[data-action=stories]').disabled=!state.selected.length;}
-if(e.target.dataset.classification)state.classification=Array.from(app.querySelectorAll('[data-classification]:checked')).map(x=>x.dataset.classification);
-});
-app.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(!el)return;const a=el.dataset.action;
-if(a==='all'||a==='clear'){state.selected=a==='all'?themes.map(t=>t.id):[];render(false);document.querySelector('#theme-menu').open=true;return;}
-if(a==='next'||a==='prev'){state.page+=a==='next'?1:-1;render();return;}
-if(a==='case'){Object.assign(state,{caseId:el.dataset.id,step:0,notes:{},choice:null,follow:null,answers:{},classification:[],screen:'context'});}
-else if(a==='advance'){const t=selectedModules()[state.step];if(!(state.notes[t.id]||'').trim())return error('Registre sua leitura da pista antes de avançar.');if(state.step<selectedModules().length-1)state.step++;else state.screen='decision';}
-else if(a==='back-investigation'){if(state.step>0)state.step--;else state.screen='context';}
-else if(a==='last-investigation'){state.step=selectedModules().length-1;state.screen='investigate';}
-else if(a==='choose'){state.choice=Number(el.dataset.index);state.follow=null;state.answers={};state.classification=[];state.screen='outcome';}
-else if(a==='follow'){state.follow=Number(el.dataset.index);state.screen='reflection';}
-else if(a==='finish'){if(fields.some(([id])=>!(state.answers[id]||'').trim()))return error('Preencha os seis campos para concluir seu registro.');state.screen='report';}
-else if(a==='download'){const url=URL.createObjectURL(new Blob([report()],{type:'text/plain;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download=`percurso-etico-${current().id}.txt`;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);return;}
-else if(a==='print'){window.print();return;}
-else if(a==='new'){state.screen='stories';state.page=0;}
-else if(['themes','stories','investigate','decision','outcome','reflection'].includes(a))state.screen=a;
-render();});
-function warnBeforeExit(e){if(state.caseId&&state.screen!=='report'){e.preventDefault();e.returnValue='';}}
-window.addEventListener('beforeunload',warnBeforeExit);
-export function stopActivity(){window.removeEventListener('beforeunload',warnBeforeExit);}
-export function startActivity(){ render(false); }
+function cena(){
+ const one=screen==='first';
+ return '<div class="situacao">'+heading(titulo(attempts.length)+' · '+(one?'1':'2')+' de 2',c.title)+(one?
+   `<p>${esc(c.opening)}</p><div class="fontes">${c.fontes.map((t,i)=>`<details><summary data-source="${i}">${fontes[i]}</summary><p>${esc(t)}</p></details>`).join('')}</div>
+   </div><div class="acoes-cena"><h2>O que você faz?</h2>${opcoes(c.caminhos,'choose')}`:
+   `<p>${esc(c.caminhos[first][0])}</p><div class="notice">${esc(c.caminhos[first][1])}</div></div><div class="acoes-cena"><h2>${esc(c.pergunta)}</h2>${opcoes(c.respostas,'follow')}`)+
+   `<div class="actions">${btn(attempts.length?'Cancelar revisão':'Voltar às situações','back','',true)}</div></div>`;
+}
+function relato(a){
+ return [c.opening,...a.seen.map(i=>fontes[i]+' — '+c.fontes[i]),'Primeira ação — '+c.caminhos[a.first][0],
+  c.caminhos[a.first][1],c.pergunta,'Segunda ação — '+c.respostas[a.second][0],c.respostas[a.second][1]];
+}
+function texto(privado){
+ return [c.title,...attempts.flatMap((a,i)=>['',titulo(i),...relato(a),...(privado?
+   [...fields.flatMap(([id,p])=>a.notes[id]?.trim()?[p,a.notes[id]]:[]),
+    ...a.hip.map(h=>'Hipótese para examinar — '+hipoteses[h])]:[])])].join('\n\n');
+}
+function report(){
+ const a=active(),A=c.caminhos[a.first],B=c.respostas[a.second];
+ return heading('Percurso concluído',c.title)+
+  `<div class="actions">${attempts.map((_,i)=>i===selected?`<strong aria-current="true">${titulo(i)}</strong>`:btn(titulo(i),'view',i,true)).join('')}</div>
+   <div class="panel"><p>${esc(A[0])}</p><p class="fact">${esc(A[1])}</p><p>${esc(B[0])}</p><p class="fact">${esc(B[1])}</p></div>
+   <h2>O que você procurava resolver?</h2>
+   <p>Reflexão pessoal e opcional. Mesmo em sala, você pode pensar em silêncio e encerrar sem responder. As anotações ficam nesta página enquanto o caso estiver aberto. Se a tela estiver projetada, deixe os campos em branco.</p>
+   <details><summary>Rever o que estava disponível</summary><p>${esc(c.opening)}</p>
+    ${c.fontes.map((s,i)=>`<h3>${fontes[i]} · ${a.seen.includes(i)?'aberto nesta passagem':'não aberto nesta passagem'}</h3><p>${esc(s)}</p>`).join('')}
+    <p>O que você usou de fato? Havia uma lacuna que precisava aceitar para agir?</p></details>
+   <details><summary>Para mim · motivos e consequências</summary>
+    <p>Que impulso surgiu? O que senti? Que possibilidades comparei? Posso ter agido depressa e com cuidado. Se não intervim, o que sabia, podia e tinha o dever de fazer?</p>
+    ${fields.map(([id,q])=>`<label class="field" for="${id}">${esc(q)}</label><textarea id="${id}" data-note="${id}" autocomplete="off" rows="2">${esc(a.notes[id])}</textarea>`).join('')}</details>
+   <details><summary>Abrir o dossiê e as leituras éticas</summary><p>Escolha os temas que quiser retomar. Que informação mudaria sua decisão?</p>
+    ${themes.map((t,i)=>`<details><summary>${esc(t.title)}</summary><p>${esc(c.facts[i])}</p><strong>${esc(t.prompt)}</strong></details>`).join('')}
+    <fieldset><legend>Hipóteses sobre uma conduta</legend><p>Qual ação você está examinando? Que evidência sustenta ou enfraquece cada hipótese? As hipóteses podem coexistir e não geram nota.</p>
+    ${hipoteses.map((h,i)=>`<label class="theme-label"><input type="checkbox" data-hip="${i}" ${a.hip.includes(i)?'checked':''}>${esc(h)}</label>`).join('')}</fieldset>
+    <p>Para aprofundar, consulte <em>Entre o impulso e a escolha</em> e os materiais de Ética e Deontologia do Prof. Mário César Nascimento. Compare com Tojal, Da Costa e Beresford, <em>Ética profissional em Educação Física</em> (2004) e com o <a href="https://www.confef.org.br/resolucoes/592" target="_blank" rel="noopener noreferrer">Código de Ética Profissional</a>.</p></details>
+   ${attempts.length>1?`<details><summary>Comparar percursos</summary>${attempts.map((r,i)=>`<h3>${titulo(i)}</h3><p>${esc(c.caminhos[r.first][0])} → ${esc(c.respostas[r.second][0])}</p><p>${esc(c.respostas[r.second][1])}</p>`).join('')}<p>Como o que você já sabia mudou a sua maneira de agir?</p></details>`:''}
+   <p>A revisão preserva a primeira passagem. Você já conhece parte dos desdobramentos.</p>
+   <div class="actions">${btn('Experimentar outro caminho','again')}${btn('Encerrar e apagar registros','clear','',true)}</div>
+   <details><summary>Guardar uma cópia dos percursos neste aparelho</summary>
+    <label class="theme-label"><input id="privado" type="checkbox" autocomplete="off">Incluir minhas anotações e hipóteses de todas as passagens</label>
+    <p>A cópia ficará disponível a quem tiver acesso ao arquivo ou à impressão.</p>
+    <div class="actions">${btn('Baixar TXT','save')}${btn('Imprimir ou salvar PDF','print','',true)}</div></details>`;
+}
+function render(next){
+ screen=next;app.dataset.tela=next;
+ app.innerHTML=next==='catalogo'?catalogo():next==='report'?report():cena();
+ app.focus();window.scrollTo(0,0);window.guiarPercursos?.(next);
+}
+function reset(){attempts=[];selected=0;seen.clear();first=null;c=null;}
+function input(e){
+ if(screen!=='report')return;
+ const {note,hip}=e.target.dataset;
+ if(note)active().notes[note]=e.target.value;
+ if(hip!==undefined)active().hip=Array.from(app.querySelectorAll('[data-hip]:checked'),el=>Number(el.dataset.hip));
+}
+function printContent(privado=false){
+ if(screen!=='report')return;
+ const txt=document.createElement('div');txt.className='print-only report-block';txt.textContent=texto(privado);
+ app.querySelector('.print-only')?.remove();app.append(txt);
+}
+function beforePrint(){printContent(!!app.querySelector('#privado:checked'));}
+function afterPrint(){app.querySelector('.print-only')?.remove();const opt=app.querySelector('#privado');if(opt)opt.checked=false;}
+function click(e){
+ const source=e.target.closest('[data-source]');
+ if(source&&!source.parentNode.open)seen.add(Number(source.dataset.source));
+ const b=e.target.closest('button[data-action]');if(!b||!app.contains(b))return;
+ const {action,id}=b.dataset;
+ switch(action){
+  case 'page': page=Number(id);render('catalogo');break;
+  case 'case': c=casos.find(o=>o.id===id);seen.clear();render('first');break;
+  case 'back': render(attempts.length?'report':'catalogo');break;
+  case 'choose': first=Number(id);render('second');break;
+  case 'follow':
+   attempts.push({first,second:Number(id),seen:[...seen],notes:{},hip:[]});
+   selected=attempts.length-1;render('report');break;
+  case 'view': selected=Number(id);render('report');break;
+  case 'again': seen.clear();render('first');break;
+  case 'clear':
+   if(attempts.some(a=>a.hip.length||Object.values(a.notes).some(v=>v.trim()))&&!confirm('Encerrar e apagar as anotações desta história?'))return;
+   reset();render('catalogo');break;
+  case 'save': {
+   const opt=app.querySelector('#privado'),a=document.createElement('a');
+   a.href=URL.createObjectURL(new Blob([texto(opt.checked)],{type:'text/plain;charset=utf-8'}));
+   a.download='percursos-'+c.id+'.txt';a.click();opt.checked=false;setTimeout(()=>URL.revokeObjectURL(a.href),5000);break;
+  }
+  case 'print': beforePrint();window.print();break;
+ }
+}
+function warn(e){if(attempts.length||screen==='second'){e.preventDefault();e.returnValue='';}}
+export function stopActivity(){
+ app.removeEventListener('click',click);app.removeEventListener('input',input);
+ window.removeEventListener('beforeprint',beforePrint);window.removeEventListener('afterprint',afterPrint);
+ window.removeEventListener('beforeunload',warn);window.guiaPercursosEticos?.sem();reset();app.replaceChildren();
+}
+export function startActivity(){
+ stopActivity();page=0;app.addEventListener('click',click);app.addEventListener('input',input);
+ window.addEventListener('beforeprint',beforePrint);window.addEventListener('afterprint',afterPrint);
+ window.addEventListener('beforeunload',warn);render('catalogo');
+}

@@ -10,7 +10,7 @@ if(originalHumor){
  new MutationObserver(sync).observe(originalHumor,{attributes:true,attributeFilter:['aria-checked']});sync();
 }
 const media=matchMedia('(min-width:1000px) and (min-height:600px)');
-const names=['Cenários','Indicadores éticos','Como interpretar','Relação emocional','Autoria e referências','Som e volume','Configurações'];
+const names=['Cenários','Reflexão da rodada','Como jogar','Personagens','Autoria e referências','Som e volume','Configurações'];
 document.querySelectorAll('.top-bar .icon-btn').forEach((b,i)=>{const s=document.createElement('span');s.className='desktop-menu-label';s.textContent=names[i];b.append(s)});
 const context=document.createElement('header');context.className='desktop-context';context.innerHTML='<h1>Dilema do bonde</h1><p></p>';document.querySelector('.app').append(context);
 const description=context.querySelector('p');description.className='desktop-description';document.querySelector('.app').append(description);

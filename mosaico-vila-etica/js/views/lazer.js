@@ -2,7 +2,7 @@
 // Uma atividade por partida, sorteada pela semente: o jogo da memória ou o Acerte a sequência, como no Mosaico Sala, sempre com o
 // máximo de cartas e botões que cabe na tela do celular (memória: 12 pares, 24 cartas; Acerte a sequência: 8 botões).
 // Cada celular joga sozinho; o motor recebe só o melhor resultado (pares achados ou rodadas completas).
-import { GLOSSARIO, CATEGORIAS, ORDEM_CATEGORIAS, desbloqueados } from "../content/glossario.js";
+import { TERMOS_VILA, CATEGORIAS, ORDEM_CATEGORIAS } from "../content/termos-vila.js";
 import { rnd, ALVO_LAZER } from "../engine.js";
 import { ico } from "./desenho.js";
 
@@ -23,7 +23,7 @@ const agora = () => (typeof performance !== "undefined" ? performance.now() : Da
 
 // ---------- memória: os mesmos 12 pares para a turma (da semente), em posições sorteadas para cada pessoa ----------
 export function paresDaPartida(st) {
-  const base = desbloqueados({ ...st, fase: "lazer" }).filter((v) => v.pista);
+  const base = TERMOS_VILA.slice();
   return embaralhar(base, rnd((st.seed || 1) ^ 0x51ed270b)).slice(0, PARES_MEMORIA);
 }
 function novaMemoria(st, id) {
@@ -33,7 +33,7 @@ function novaMemoria(st, id) {
 }
 
 // ---------- Acerte a sequência: cor fixa por categoria, texto que muda a cada ciclo ----------
-const POR_CAT = Object.fromEntries(ORDEM_CATEGORIAS.map((c) => [c, GLOSSARIO.filter((v) => v.cat === c)]));
+const POR_CAT = Object.fromEntries(ORDEM_CATEGORIAS.map((c) => [c, TERMOS_VILA.filter((v) => v.cat === c)]));
 export function rotulosDoCiclo(st, ciclo) {
   return ORDEM_CATEGORIAS.slice(0, BOTOES_GENIUS).map((c, k) => {
     const lista = POR_CAT[c], ordem = embaralhar(lista, rnd((st.seed || 1) ^ (k + 1) * 0x9e3779b1));
@@ -62,9 +62,9 @@ export function renderLazer(st, id, loc) {
   const meu = st.lazer?.res?.[id]?.pontos || 0;
   const cab = `<h2 class="row">${ico("lazer", "g")}Momento do Lazer</h2>`;
   if (!lz) {
-    return cab + `<div class="card"><p class="muted" style="margin:0">Desde a Idade Média, o trabalho virou virtude e o ócio, vício (a preguiça): daí a dificuldade de aceitar o lazer. Aqui, o lazer também ensina.</p></div>
+    return cab + `<div class="card"><p class="muted" style="margin:0">Entre os anos 3 e 4, cada pessoa joga no próprio celular. A turma soma os resultados.</p></div>
       <div class="card"><b class="row">${ico(tipo === "memoria" ? "lazer-memoria" : "lazer-genius")}${tipo === "memoria" ? `Jogo da memória: ${PARES_MEMORIA} pares` : `Acerte a sequência: ${BOTOES_GENIUS} botões`}</b>
-      <p class="muted" style="margin:6px 0 0">${tipo === "memoria" ? "Ache os pares: cada termo com a sua pista. Os termos são os do glossário que a vila já abriu." : "Repita a sequência de cores. A cor de cada botão é uma categoria do glossário e fica fixa; o termo dentro dela muda a cada rodada."}</p>
+      <p class="muted" style="margin:6px 0 0">${tipo === "memoria" ? "Ache os pares: cada termo com a sua pista. Use os termos da vila." : "Repita a sequência de cores. A cor de cada botão é um tema da vila e fica fixa; o termo dentro dela muda a cada rodada."}</p>
       <p class="faint" style="margin:6px 0 0">Quem chega a ${ALVO_LAZER} ${tipo === "memoria" ? "pares" : "rodadas"} dá 1 ponto ao bem público da vila (menos, proporcional). Você tem ${TEMPO_LAZER} s.</p></div>
       <button class="btn ok block" data-a="lz-comecar">Começar</button>`;
   }
@@ -76,7 +76,7 @@ export function renderLazer(st, id, loc) {
       return `<button class="mem ${ab ? "aberta" : ""} ${ok ? "achada" : ""} ${c.lado}" data-a="lz-carta" data-val="${k}" ${ab || lz.fim ? "disabled" : ""}>${ab ? `<span>${esc(c.texto)}</span>` : "<b>?</b>"}</button>`;
     }).join("");
     return `<div class="row lz-topo"><b>Lazer · pares ${lz.achados.length}/${PARES_MEMORIA}</b><span class="mono">${lz.fim ? "fim" : `0:${String(resta).padStart(2, "0")}`}</span></div>
-      <div class="mem-grade">${cartas}</div>${lz.fim ? `<div class="card"><b>${lz.achados.length >= ALVO_LAZER ? "Você chegou à meta: 1 ponto para o bem público." : `Você achou ${lz.achados.length} pares.`}</b><p class="faint" style="margin:4px 0 0">Os termos estão no glossário, no topo da tela.</p></div>` : ""}`;
+      <div class="mem-grade">${cartas}</div>${lz.fim ? `<div class="card"><b>${lz.achados.length >= ALVO_LAZER ? "Você chegou à meta: 1 ponto para o bem público." : `Você achou ${lz.achados.length} pares.`}</b><p class="faint" style="margin:4px 0 0">Você encontra os termos no glossário da vila.</p></div>` : ""}`;
   }
   // Acerte a sequência
   const ex = exibicao(lz, t), rot = rotulosDoCiclo(st, lz.seq.length - 1);

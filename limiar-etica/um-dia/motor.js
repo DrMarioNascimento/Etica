@@ -1,8 +1,8 @@
 // Limiar Ético · Um dia — motor do dia (sem interface).
-import { CENA_FINAL, CENA_NEGADA, ORDEM_PENDENCIAS, VOLTAS, CORRENTES, CONDICOES, COND_CENAS, NIVEIS } from './dados.js?v=2.3';
-import { DIAS } from './dias.js?v=2.3';
+import { CENA_FINAL, CENA_NEGADA, ORDEM_PENDENCIAS, VOLTAS, CORRENTES, CONDICOES, COND_CENAS, NIVEIS } from './dados.js?v=2.11';
+import { DIAS } from './dias.js?v=2.11';
 
-import { revisarCena } from './escolhas.js?v=2.8';
+import { revisarCena } from './escolhas.js?v=2.11';
 
 const diaDe = est => DIAS[est.dia];
 
@@ -88,6 +88,7 @@ export function decidir(est, indiceOpcao, sinais = {}) {
   if (!cena) throw new Error('O dia já terminou.');
   const op = cena.opcoes[indiceOpcao];
   if (!op) throw new Error('Alternativa inexistente.');
+  const janelaInfoAntes = janelaInfo(est, cena);
   let desfecho = op.d;
   aplicar(est, op.ef);
 
@@ -109,10 +110,13 @@ export function decidir(est, indiceOpcao, sinais = {}) {
   est.log.push({
     cenaId: cena.id, hora: cena.hora, titulo: cena.titulo, margem: cena.margem, nivel: cena.nivel || null,
     indice: indiceOpcao, opcao: op, conceito: cena.conceito,
-    desfecho,
+    desfecho, situacao: cena.texto,
+    informacao: sinais.abriuInfo ? cena.info?.texto : null,
+    consulta: !cena.info ? 'inexistente' : sinais.abriuInfo ? 'aberta' :
+      janelaInfoAntes === 0 ? 'indisponivel' : sinais.consulta ?? 'disponivel',
     tempoMs: sinais.tempoMs ?? null,
     abriuInfo: !!sinais.abriuInfo,
-    tinhaInfo: !!cena.info && sinais.infoDisponivel !== false
+    tinhaInfo: !!cena.info && (sinais.abriuInfo || (janelaInfoAntes > 0 && sinais.infoDisponivel !== false))
   });
   est.pos += 1;
   return desfecho;
@@ -137,16 +141,140 @@ function textoFamilia(f) {
   return '';
 }
 
+// O nível sorteado modifica os fatos da história. Estes marcadores de conteúdo
+// descrevem outro aspecto: quais desafios o roteiro apresenta em cada episódio.
+const dilemas = {
+  prova: 'Informação incompleta ou incerta',
+  conflito: 'Compromissos ou interesses em conflito',
+  recursos: 'Distribuição de tempo, vagas ou recursos',
+  vinculo: 'Relações, confiança e cuidado'
+};
+
+const cenarios = {
+  empresa: {
+    mensagem: { cond: COND_CENAS.mensagem, dilema: dilemas.prova },
+    nome: { cond: COND_CENAS.nome, dilema: dilemas.conflito },
+    numero: { cond: COND_CENAS.numero, dilema: dilemas.prova },
+    horario: { cond: COND_CENAS.horario, dilema: dilemas.conflito },
+    troca: { cond: COND_CENAS.troca, dilema: dilemas.conflito },
+    verba: { cond: COND_CENAS.verba, dilema: dilemas.recursos },
+    figurinha: { cond: COND_CENAS.figurinha, dilema: dilemas.vinculo },
+    ligacao: { cond: COND_CENAS.ligacao, dilema: dilemas.conflito },
+    fotos: { cond: COND_CENAS.fotos, dilema: dilemas.prova },
+    interprete: { cond: COND_CENAS.interprete, dilema: dilemas.recursos },
+    negada: { cond: COND_CENAS.negada, dilema: dilemas.conflito },
+    volta: { cond: COND_CENAS.volta, dilema: dilemas.prova },
+  },
+  escola: {
+    vaga: { cond: ['imprevisto', 'acumulo'], dilema: dilemas.recursos },
+    gol: { cond: ['imprevisto'], dilema: dilemas.vinculo },
+    halter: { cond: ['imprevisto', 'controle'], dilema: dilemas.vinculo },
+    gravacao: { cond: ['controle'], dilema: dilemas.prova },
+    quadra: { cond: ['imprevisto', 'controle'], dilema: dilemas.recursos },
+    verba: { cond: ['controle'], dilema: dilemas.recursos },
+    convocacao: { cond: ['controle', 'acumulo'], dilema: dilemas.recursos },
+    joelho: { cond: ['imprevisto', 'controle'], dilema: dilemas.prova },
+    antecessor: { cond: ['controle'], dilema: dilemas.conflito },
+    fotos: { cond: ['controle', 'acumulo'], dilema: dilemas.prova },
+  },
+  bairro: {
+    barulho: { cond: ['imprevisto', 'controle'], dilema: dilemas.prova },
+    piso: { cond: ['imprevisto', 'controle'], dilema: dilemas.recursos },
+    busca: { cond: ['imprevisto', 'controle'], dilema: dilemas.prova },
+    cansaco: { cond: ['imprevisto', 'acumulo'], dilema: dilemas.conflito },
+    torneio: { cond: ['controle'], dilema: dilemas.recursos },
+    briga: { cond: ['imprevisto', 'acumulo'], dilema: dilemas.vinculo },
+    favor: { cond: ['controle'], dilema: dilemas.conflito },
+    convite: { cond: ['imprevisto', 'controle'], dilema: dilemas.vinculo },
+    imagens: { cond: ['controle'], dilema: dilemas.prova },
+    plano: { cond: ['imprevisto'], dilema: dilemas.conflito },
+    relato: { cond: ['imprevisto', 'acumulo'], dilema: dilemas.vinculo },
+  },
+  academia: {
+    triagem: { cond: ['imprevisto', 'controle'], dilema: dilemas.prova },
+    suplemento: { cond: ['controle'], dilema: dilemas.prova },
+    ciclo: { cond: ['imprevisto'], dilema: dilemas.vinculo },
+    espelho: { cond: ['imprevisto'], dilema: dilemas.conflito },
+    meta: { cond: ['controle'], dilema: dilemas.conflito },
+    treino: { cond: ['imprevisto', 'controle'], dilema: dilemas.conflito },
+    bolsa: { cond: ['controle'], dilema: dilemas.recursos },
+    ficha: { cond: ['imprevisto'], dilema: dilemas.prova },
+    antesdepois: { cond: ['controle'], dilema: dilemas.conflito },
+    registro: { cond: ['controle', 'acumulo'], dilema: dilemas.conflito },
+  },
+  pesquisa: {
+    termo: { cond: ['controle'], dilema: dilemas.prova },
+    valor: { cond: ['controle'], dilema: dilemas.prova },
+    autoria: { cond: ['controle'], dilema: dilemas.conflito },
+    hipotese: { cond: ['controle', 'acumulo'], dilema: dilemas.conflito },
+    planilha: { cond: ['controle'], dilema: dilemas.prova },
+    saida: { cond: ['imprevisto'], dilema: dilemas.conflito },
+    equipamento: { cond: ['acumulo'], dilema: dilemas.recursos },
+    texto: { cond: ['imprevisto', 'controle'], dilema: dilemas.prova },
+    assentimento: { cond: ['imprevisto', 'controle'], dilema: dilemas.vinculo },
+    malestar: { cond: ['imprevisto', 'acumulo'], dilema: dilemas.prova },
+  },
+  clube: {
+    tornozelo: { cond: ['imprevisto', 'controle'], dilema: dilemas.conflito },
+    comprimido: { cond: ['imprevisto'], dilema: dilemas.prova },
+    peneira: { cond: ['controle'], dilema: dilemas.conflito },
+    extra: { cond: ['controle', 'acumulo'], dilema: dilemas.conflito },
+    vestiario: { cond: ['imprevisto'], dilema: dilemas.vinculo },
+    agrado: { cond: ['imprevisto'], dilema: dilemas.conflito },
+    reporter: { cond: ['controle'], dilema: dilemas.prova },
+    cera: { cond: ['controle'], dilema: dilemas.conflito },
+    reserva: { cond: ['imprevisto'], dilema: dilemas.vinculo },
+    promessa: { cond: ['controle', 'acumulo'], dilema: dilemas.prova },
+  },
+  reabilitacao: {
+    afericao: { cond: ['imprevisto', 'acumulo'], dilema: dilemas.prova },
+    desconforto: { cond: ['imprevisto', 'acumulo'], dilema: dilemas.prova },
+    remedio: { cond: ['imprevisto'], dilema: dilemas.vinculo },
+    filho: { cond: ['controle'], dilema: dilemas.vinculo },
+    prontuario: { cond: ['imprevisto', 'controle'], dilema: dilemas.prova },
+    alta: { cond: ['controle', 'acumulo'], dilema: dilemas.recursos },
+    vaga: { cond: ['controle'], dilema: dilemas.recursos },
+    ritmo: { cond: ['imprevisto'], dilema: dilemas.vinculo },
+    medico: { cond: ['imprevisto', 'acumulo'], dilema: dilemas.recursos },
+    emergencia: { cond: ['imprevisto', 'controle'], dilema: dilemas.prova },
+  },
+  evento: {
+    autorizacao: { cond: ['controle'], dilema: dilemas.prova },
+    onibus: { cond: ['imprevisto', 'acumulo'], dilema: dilemas.recursos },
+    calor: { cond: ['imprevisto', 'acumulo'], dilema: dilemas.conflito },
+    times: { cond: ['controle'], dilema: dilemas.vinculo },
+    serie: { cond: ['imprevisto', 'controle'], dilema: dilemas.prova },
+    patrocinador: { cond: ['controle'], dilema: dilemas.conflito },
+    joelho: { cond: ['imprevisto', 'acumulo'], dilema: dilemas.conflito },
+    placar: { cond: ['imprevisto'], dilema: dilemas.prova },
+    tio: { cond: ['imprevisto', 'controle'], dilema: dilemas.prova },
+    relatorio: { cond: ['controle', 'acumulo'], dilema: dilemas.conflito },
+  },
+  estagio: {
+    presenca: { cond: ['imprevisto', 'controle'], dilema: dilemas.vinculo },
+    favores: { cond: ['controle', 'acumulo'], dilema: dilemas.conflito },
+    relatorio: { cond: ['controle'], dilema: dilemas.conflito },
+    mae: { cond: ['imprevisto'], dilema: dilemas.vinculo },
+    rede: { cond: ['imprevisto'], dilema: dilemas.prova },
+    prova: { cond: ['controle', 'acumulo'], dilema: dilemas.recursos },
+    atestado: { cond: ['imprevisto'], dilema: dilemas.prova },
+    castigo: { cond: ['imprevisto', 'controle'], dilema: dilemas.conflito },
+    tcc: { cond: ['controle'], dilema: dilemas.prova },
+    contato: { cond: ['imprevisto', 'acumulo'], dilema: dilemas.vinculo },
+  }
+};
+
 // Tudo o que a revelação final precisa.
 export function resumo(est) {
   const { VALORES } = diaDe(est);
   const pontos = est.log.map((l, n) => ({
     n: n + 1, hora: l.hora, titulo: l.titulo, cenaId: l.cenaId,
-    cond: diaDe(est).completo ? (COND_CENAS[l.cenaId] || []) : [],
-    nivel: l.nivel,
-    prot: (VALORES[l.cenaId]?.[l.opcao.referencia ?? l.indice]?.p) || [], sac: (VALORES[l.cenaId]?.[l.opcao.referencia ?? l.indice]?.s) || [],
+    ...cenarios[est.dia][l.cenaId],
+    nivel: l.nivel, situacao: l.situacao, informacao: l.informacao, consulta: l.consulta,
+    prot: l.opcao.valores?.p ?? (VALORES[l.cenaId]?.[l.opcao.referencia ?? l.indice]?.p ?? []),
+    sac: l.opcao.valores?.s ?? (VALORES[l.cenaId]?.[l.opcao.referencia ?? l.indice]?.s ?? []),
     virtude: l.opcao.cor.V || 0,
-    escolha: l.opcao.t, desfecho: l.desfecho, caracteristica: l.opcao.car, conceito: l.conceito,
+    escolha: l.opcao.t, desfecho: l.desfecho, conceito: l.conceito,
     impulso: l.opcao.w.i, emocao: l.opcao.w.e, razao: l.opcao.w.r,
     certoDesfecho: l.opcao.cd, margem: l.margem,
     tempoS: l.tempoMs == null ? null : Math.round(l.tempoMs / 1000),

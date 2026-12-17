@@ -18,6 +18,7 @@ import type { Action } from '@/lib/engine/reducer'
 import type { CharId, GameState, Post } from '@/lib/engine/types'
 import { BoatChart } from '@/components/game/boat-chart'
 import { CartaoDaFuncao } from '@/components/game/function-cards'
+import { ordemDaCena } from '@/components/game/episode-options'
 import { EndingScreen } from '@/components/game/ending-screen'
 import { GameIcon, POST_ICON } from '@/components/game/game-icon'
 import { OpportunitySheet } from '@/components/game/opportunity-sheet'
@@ -30,7 +31,7 @@ import { RouteStrip } from '@/components/game/route-strip'
 import { GameContext, PapelContext, useGame } from '@/components/game/store'
 import { atualizarNomesRegistrados } from '@/lib/engine/nomes'
 import { enviarAcao, ouvirBarco } from '@/lib/sala/transporte'
-import type { Eleicao, VisaoBarco } from '@/lib/sala/partida'
+import type { VisaoBarco } from '@/lib/sala/partida'
 import { corDoBarco, porBarco } from '@/lib/sala/lobby'
 import { presentes, todosAcharam } from '@/lib/sala/partida'
 import { Briefing } from './briefing'
@@ -99,7 +100,7 @@ export function Tripulante({ codigo, barco, eu, nomes, bot = false }: { codigo: 
         if (!v.achou?.[eu]) void enviarAcao(codigo, { tipo: 'ACHEI' })
         return
       }
-      const el = v.eleicao as Eleicao | null
+      const el = v.eleicao
       if ((s.phase === 'captain' || eleicaoAberta(v)) && el) {
         if (me && !(eu in el.votos)) void enviarAcao(codigo, { tipo: 'ELEICAO', voto: el.candidatos[Math.floor(Math.random() * el.candidatos.length)] })
         return
@@ -296,7 +297,7 @@ function ProcureSeuBarco({ visao, eu, codigo, barco, nomes }: { visao: VisaoBarc
 }
 
 function Eleita({ visao, eu, codigo }: { visao: VisaoBarco; eu: string; codigo: string }) {
-  const e = visao.eleicao as Eleicao
+  const e = visao.eleicao!
   const voto = e.votos[eu]
   const sou = visao.quem[eu]
   const faltam = presentes(visao).filter((p) => !(p in e.votos)).length
@@ -312,7 +313,7 @@ function Eleita({ visao, eu, codigo }: { visao: VisaoBarco; eu: string; codigo: 
           <p className="text-sm leading-relaxed">Você acompanha este barco sem personagem. Os votos são das pessoas da tripulação.</p>
         )}
         <p className="text-muted-foreground text-xs leading-snug">
-          Cada pessoa tem um voto. Quem tiver mais votos comanda. Em empate, o sistema sorteia e mostra o resultado para todo mundo. Quem comanda também recebe uma cédula nas votações.
+          Cada pessoa tem um voto. A tripulação vê o resultado coletivo. O professor pode consultar os votos individuais. Quem tiver mais votos comanda. Em empate, o sistema sorteia e mostra o resultado para todo mundo. Quem comanda também recebe uma cédula nas votações.
         </p>
       </Cartao>
       <ul className="flex flex-col gap-3">
@@ -322,7 +323,7 @@ function Eleita({ visao, eu, codigo }: { visao: VisaoBarco; eu: string; codigo: 
               type="button"
               disabled={!sou || !!voto}
               onClick={() => enviarAcao(codigo, { tipo: 'ELEICAO', voto: id })}
-              className={`bg-card flex min-h-16 w-full items-center gap-4 rounded-2xl border p-4 text-left transition-colors disabled:opacity-60 ${voto === id ? 'border-primary bg-primary/15' : ''}`}
+              className={`bg-card flex min-h-16 w-full items-center gap-4 rounded-2xl border p-4 text-left transition-colors disabled:opacity-60`}
             >
               <Avatar id={id} size="lg" />
               <span className="flex flex-col gap-0.5">
@@ -527,10 +528,10 @@ function DecisaoRemota({ meuChar }: { meuChar: CharId | null }) {
       {op.consulted && def.consult && <p className="border-primary/40 border-t pt-3 text-sm text-pretty">{textoVisivel(def.consult.text(s), s, meuChar)}</p>}
       {op.step === 'choose' && (
         <div className="flex flex-col gap-1.5">
-          <p className="text-muted-foreground text-sm">Quem comanda escolhe. Conversem antes de a decisão sair.</p>
+          <p className="text-muted-foreground text-sm">A decisão cabe ao comando.</p>
           <ul className="text-muted-foreground flex flex-col gap-1 text-sm">
-            {def.options
-              .filter((o) => !o.available || o.available(s))
+            {ordemDaCena(def, s)
+              .filter((o) => o !== null)
               .map((o) => (
                 <li key={o.id} className="bg-secondary/60 flex flex-col gap-0.5 rounded-lg px-2.5 py-1.5">
                   <span className="text-foreground/90">{paraOGrupo(o.label, true)}</span>
@@ -545,7 +546,7 @@ function DecisaoRemota({ meuChar }: { meuChar: CharId | null }) {
           <p className="font-heading text-lg font-semibold">{op.vote.question}</p>
           {!op.vote.winner ? (
             <>
-              <p className="text-muted-foreground text-sm leading-snug text-pretty">{voteRule(def, s)}</p>
+              <p className="text-muted-foreground text-sm leading-snug text-pretty">{voteRule(def, s)} A tripulação vê o resultado coletivo. O professor pode consultar os votos individuais.</p>
               {meuChar && !voto ? (
                 <ul className="flex flex-col gap-2">
                   {op.vote.choices.map((ch) => (
@@ -565,19 +566,6 @@ function DecisaoRemota({ meuChar }: { meuChar: CharId | null }) {
             </>
           ) : (
             <>
-              <ul className="flex flex-col gap-2">
-                {op.vote.lines.map((l) => (
-                  <li key={l.who} className="bg-secondary flex items-center gap-3 rounded-xl p-2.5">
-                    <Avatar id={l.who} size="sm" />
-                    <span className="flex min-w-0 flex-col text-sm">
-                      <span className="font-medium">
-                        {CHARS[l.who].name}: {op.vote!.choices.find((x) => x.id === l.choice)?.label}
-                      </span>
-                      {linhaVisivel(l.reason, s, meuChar) && <span className="text-muted-foreground text-xs">{l.reason}</span>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
               <p className="text-sm">
                 {op.id === 'c2-quem' ? 'Contagem' : 'Resultado'}: {op.id === 'c2-quem' ? null : <strong>{op.vote.choices.find((x) => x.id === op.vote!.winner)?.label}</strong>} ({op.vote.choices.map((x) => `${x.label} ${op.vote!.tally[x.id] ?? 0}`).join(' x ')}). {op.id === 'c2-quem' ? 'Quem comanda confirma e os dois nomes mais votados passam.' : 'Quem comanda segue o resultado.'}
               </p>

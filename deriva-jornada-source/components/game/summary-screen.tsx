@@ -4,8 +4,8 @@ import Image from 'next/image'
 import { RetomadaSolo } from './retomada-solo'
 import { RetornoDoComando } from '@/components/sala/rodada-painel'
 import { Button } from '@/components/ui/button'
-import { islandOf, startOf, isFinalCrossing, stopOf } from '@/lib/engine/rules'
-import { CHARS, CHAR_ORDER, MOODS, STAGE_LABEL } from '@/lib/engine/data'
+import { islandOf, startOf, isFinalCrossing } from '@/lib/engine/rules'
+import { CHARS, CHAR_ORDER, STAGE_LABEL } from '@/lib/engine/data'
 import { clockLabel } from '@/lib/engine/rules'
 import { useGame } from './store'
 import { asset } from '@/lib/asset'
@@ -71,27 +71,6 @@ export function SummaryScreen() {
             </li>
           ))}
         </ul>
-      </section>
-
-      <section className="flex flex-col gap-2" aria-label="Relato opcional sobre a etapa">
-        <h2 className="font-heading text-lg font-semibold">Relato opcional: como foi esta etapa para {state.mode === 'grupo' ? 'o barco' : 'você'}?</h2>
-        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Relato opcional sobre a etapa">
-          {MOODS.map((m) => {
-            const active = state.mood[stage] === m && (state.moodStop?.[stage] ?? stopOf(state)) === stopOf(state)
-            return (
-              <button
-                key={m}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                onClick={() => dispatch({ type: 'SET_MOOD', stage, mood: m })}
-                className={`min-h-11 rounded-full border px-4 text-sm transition-colors ${active ? 'border-primary bg-primary/20' : 'bg-secondary'}`}
-              >
-                {m}
-              </button>
-            )
-          })}
-        </div>
       </section>
 
       <Button className="h-12 text-base" onClick={() => dispatch({ type: 'CONTINUE' })}>

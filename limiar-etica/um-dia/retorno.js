@@ -2,8 +2,8 @@
 // Funções puras: recebem os pontos do resumo e devolvem frases em conceitos éticos.
 // O nível é o da situação na história, e não o que a pessoa sentiu. As cenas mudam de um nível para outro,
 // então as frases descrevem o que aconteceu neste percurso e convidam à discussão; não são diagnóstico.
-import { NIVEIS, NOME_NIVEL } from './dados.js?v=2.3';
-import { CONCEITOS_DA_LEITURA } from './glossario.js?v=2.3';
+import { NIVEIS, NOME_NIVEL } from './dados.js?v=2.11';
+import { CONCEITOS_DA_LEITURA } from './glossario.js?v=2.11';
 
 const media = (lista, f) => lista.length ? lista.reduce((s, x) => s + f(x), 0) / lista.length : null;
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
@@ -23,16 +23,24 @@ export function gerarRetorno(pontos, opcoes = {}) {
   const temComparacao = alto.length >= 2 && baixo.length >= 2;
   const achados = [];
 
-  // 1. Razão, emoção e impulso
+  // Peso atribuído pelo roteiro. Cada dimensão é calculada diretamente,
+  // sem tomar a diferença de uma delas como medida das outras duas.
+  const eixos = ['impulso', 'emocao', 'razao'];
+  const porNivel = NIVEIS.map(n => ({
+    nivel: n, nome: NOME_NIVEL[n], cenas: g[n].map(p => p.titulo), total: g[n].length,
+    ...Object.fromEntries(eixos.map(k => [k, media(g[n], p => p[k])]))
+  }));
   if (temComparacao) {
-    const dRazao = media(alto, p => p.razao) - media(baixo, p => p.razao);
+    const nomes = { impulso: 'impulso', emocao: 'emoção', razao: 'razão' };
+    const comparar = eixo => {
+      const percentual = grupo => (100 * media(grupo, p => p[eixo])).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
+      return nomes[eixo] + ' passou de ' + percentual(baixo) + ' para ' + percentual(alto);
+    };
     achados.push({
-      id: 'razao-emocao', titulo: 'Razão e emoção',
-      texto: dRazao <= -0.12
-        ? 'Nas cenas de alto estresse, as suas escolhas tiveram mais característica emotiva ou de impulso do que nas de baixo estresse.'
-        : dRazao >= 0.12
-          ? 'Nas cenas de alto estresse, as suas escolhas tiveram mais característica racional do que nas de baixo estresse.'
-          : 'O peso entre razão, emoção e impulso foi parecido nas cenas de alto e de baixo estresse.'
+      id: 'razao-emocao', titulo: 'Impulso, emoção e razão',
+      texto: 'Nas cenas de menor e maior pressão, o peso médio atribuído pelo roteiro ao ' +
+        comparar('impulso') + ', o da ' + comparar('emocao') + ' e o da ' + comparar('razao') +
+        '. As cenas também mudam. Que outro fator pode explicar uma diferença ou uma semelhança?'
     });
   }
 
@@ -44,15 +52,15 @@ export function gerarRetorno(pontos, opcoes = {}) {
     const sac = contar(gr, p => p.sac.includes('colegas'));
     if (pres + sac === 0) continue;
     const partes = [];
-    if (pres) partes.push(`preservou o coleguismo em ${plural(pres, 'decisão', 'decisões')}`);
-    if (sac) partes.push(`${pres ? 'o ' : ''}sacrificou${pres ? '' : ' o coleguismo'} em ${plural(sac, 'decisão', 'decisões')}`);
-    achados.push({ id: `colegas-${n}`, titulo: 'Coleguismo', texto: `Nas cenas de ${NOME_NIVEL[n]}, você ${partes.join(' e ')}.` });
+    if (pres) partes.push(`cooperação em ${plural(pres, 'decisão', 'decisões')}`);
+    if (sac) partes.push(`custo para a equipe em ${plural(sac, 'decisão', 'decisões')}`);
+    achados.push({ id: `colegas-${n}`, titulo: 'Coleguismo', texto: `Nas cenas de ${NOME_NIVEL[n]}, o roteiro sugere ${partes.join(' e ')}.` });
   }
 
   // 3. Meta pessoal no lugar dos colegas
   for (const n of ['alto', 'baixo']) {
     const k = contar(g[n], p => p.sac.includes('colegas') && p.prot.includes('meta'));
-    if (k) achados.push({ id: `meta-colegas-${n}`, titulo: 'Meta pessoal e coleguismo', texto: `Em ${plural(k, 'cena', 'cenas')} de ${NOME_NIVEL[n]}, você deixou o coleguismo em segundo plano para proteger uma meta pessoal.` });
+    if (k) achados.push({ id: `meta-colegas-${n}`, titulo: 'Meta pessoal e coleguismo', texto: `Em ${plural(k, 'cena', 'cenas')} de ${NOME_NIVEL[n]}, uma meta pessoal entrou em conflito com o trabalho da equipe. Que alternativas estavam ao alcance?` });
   }
 
   // 4. Justiça e equidade sem perder a empresa, o curso, a escola ou o projeto
@@ -60,7 +68,7 @@ export function gerarRetorno(pontos, opcoes = {}) {
     const k = g[n].filter(p => p.prot.includes('justica') && (['empresa', 'instituicao'].some(c => p.prot.includes(c) && !p.sac.includes(c)) || (p.prot.includes('curso') && !p.sac.includes('curso'))));
     if (k.length) {
       const o = k.some(p => p.prot.includes('instituicao')) ? instituicao : k.some(p => p.prot.includes('empresa')) ? 'a empresa' : 'o curso';
-      achados.push({ id: `justica-${n}`, titulo: 'Justiça e equidade', texto: `Em ${plural(k.length, 'cena', 'cenas')} de ${NOME_NIVEL[n]}, você agiu com justiça e equidade e ainda preservou ${o}.` });
+      achados.push({ id: `justica-${n}`, titulo: 'Justiça e equidade', texto: `Em ${plural(k.length, 'cena', 'cenas')} de ${NOME_NIVEL[n]}, o roteiro associa a escolha a critérios de justiça e a interesses que envolvem ${o}. Como você explicaria a decisão?` });
     }
   }
 
@@ -74,8 +82,8 @@ export function gerarRetorno(pontos, opcoes = {}) {
     achados.push({
       id: `profissional-${n}`, titulo: 'Ética profissional',
       texto: pres
-        ? `Nas cenas de ${NOME_NIVEL[n]}, a ética profissional esteve presente em ${plural(pres, 'escolha', 'escolhas')}` + (sac ? ` e ficou de lado em ${sac}.` : '.')
-        : `Nas cenas de ${NOME_NIVEL[n]}, a ética profissional ficou de lado em ${plural(sac, 'escolha', 'escolhas')}.`
+        ? `Nas cenas de ${NOME_NIVEL[n]}, o roteiro identifica atenção a deveres profissionais em ${plural(pres, 'escolha', 'escolhas')}` + (sac ? ` e possíveis conflitos em ${sac}.` : '.')
+        : `Nas cenas de ${NOME_NIVEL[n]}, o roteiro identifica um possível conflito com deveres profissionais em ${plural(sac, 'escolha', 'escolhas')}.`
     });
   }
 
@@ -86,8 +94,8 @@ export function gerarRetorno(pontos, opcoes = {}) {
       achados.push({
         id: 'virtudes', titulo: 'Virtudes',
         texto: d > 0
-          ? 'As suas escolhas nas cenas de alto estresse se aproximaram mais das virtudes (coragem, veracidade, justo meio) do que nas de baixo estresse.'
-          : 'As suas escolhas nas cenas de baixo estresse se aproximaram mais das virtudes (coragem, veracidade, justo meio) do que nas de alto estresse.'
+          ? 'O roteiro atribuiu mais peso à lente das virtudes nas cenas de maior pressão. Em qual delas você reconhece prudência ou coragem?'
+          : 'O roteiro atribuiu mais peso à lente das virtudes nas cenas de menor pressão. Em qual delas você reconhece prudência ou coragem?'
       });
     }
   }
@@ -97,10 +105,10 @@ export function gerarRetorno(pontos, opcoes = {}) {
     const d = media(alto, p => p.certoDesfecho) - media(baixo, p => p.certoDesfecho);
     if (Math.abs(d) >= 0.25) {
       achados.push({
-        id: 'certo-desfecho', titulo: 'O certo e o desfecho',
+        id: 'certo-desfecho', titulo: 'Dever e consequência',
         texto: d > 0
-          ? 'Nas cenas de alto estresse, você se apoiou mais no dever e no princípio do que nas de baixo estresse, quando olhou mais para as consequências.'
-          : 'Nas cenas de alto estresse, você olhou mais para as consequências do que nas de baixo estresse, quando se apoiou mais no dever e no princípio.'
+          ? 'O peso relativo de princípios e deveres foi maior nas cenas de maior pressão. Qual foi o papel das consequências previstas por você?'
+          : 'O roteiro deu mais peso relativo às consequências nas cenas de maior pressão. Que deveres você considerou?'
       });
     }
   }
@@ -110,9 +118,5 @@ export function gerarRetorno(pontos, opcoes = {}) {
     a.conceitos = CONCEITOS_DA_LEITURA[familia] || [];
   }
 
-  const porNivel = NIVEIS.map(n => ({
-    nivel: n, nome: NOME_NIVEL[n], cenas: g[n].map(p => p.titulo), total: g[n].length,
-    razao: media(g[n], p => p.razao), emocao: media(g[n], p => p.emocao + p.impulso)
-  }));
   return { porNivel, achados, temComparacao };
 }

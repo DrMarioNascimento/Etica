@@ -10,7 +10,7 @@ async function abrir(){
   estado.textContent=inicial==='economica'?'Carregando versão mais leve…':'Carregando a maquete…';
   indicador.marcar(true);
   try{
-    const rodada=novaEntrada(lerConfig()), {iniciar}=await import('./app.js?v=20261210-entrada1');
+    const rodada=novaEntrada(lerConfig()), {iniciar}=await import('./app.js?v=20261217');
     await prepararComAlternativa({
       qualidade:inicial,
       informar:txt=>{estado.textContent=txt;},

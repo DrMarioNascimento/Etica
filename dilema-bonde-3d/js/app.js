@@ -1,6 +1,6 @@
 import {grupos} from './configuracao.js?v=20261107-ra12';
 import {PERFIS,qualidadeDoAparelho,adaptarResolucao} from './qualidade.js?v=20261107-ra12';
-import {ligarInterface} from './interface.js?v=20261107-ra12';
+import {ligarInterface} from './interface.js?v=20261217';
 import {criarRotulos} from './rotulos.js?v=20261107-ra12';
 
 import * as THREE from 'three';

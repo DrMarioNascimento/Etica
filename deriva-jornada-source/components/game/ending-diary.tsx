@@ -19,7 +19,7 @@ const KIND_LABEL: Record<DiaryKind, string> = {
   remo: 'Remo e casco',
 }
 
-export function EndingDiary() {
+export function EndingDiary({ refletir }: { refletir?: (id: string) => void } = {}) {
   const { state } = useGame()
   const meu = useMeuChar()
   const grupo = state.mode === 'grupo'
@@ -90,6 +90,11 @@ export function EndingDiary() {
                       </button>
                     ) : (
                       <p className="text-sm leading-snug text-pretty">{mask(e.text)}</p>
+                    )}
+                    {expanded && decision && refletir && (
+                      <button type="button" className="min-h-11 text-sm font-medium underline" onClick={() => refletir(decision.id)}>
+                        Refletir em particular sobre este episódio
+                      </button>
                     )}
                   </li>
                 )

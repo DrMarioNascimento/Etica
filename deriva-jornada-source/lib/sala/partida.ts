@@ -1,7 +1,7 @@
 import { resolverRodada, type AcaoRodada } from './rodada'
 // Partida do modo tripulação (pura, sem rede). O aparelho do professor é o "cérebro": guarda um jogo por barco,
 // aplica as ações que chegam dos celulares e publica a visão de cada barco.
-import { CHARS, CHAR_ORDER, MOODS } from '@/lib/engine/data'
+import { CHARS, CHAR_ORDER } from '@/lib/engine/data'
 import { RHYTHMS } from '@/lib/engine/rules'
 import { reducer, type Action } from '@/lib/engine/reducer'
 import { addDiary, cargoRequests, newGame } from '@/lib/engine/sim'
@@ -39,14 +39,44 @@ export interface Partida {
 export interface VisaoBarco {
   estado: GameState
   quem: Record<string, CharId>
-  eleicao: Eleicao | null
+  eleicao: (Omit<Eleicao, 'votos'> & { votos: Record<string, true> }) | null
   achou: Record<string, true>
   fora: string[]
   nomes?: Record<string, string>
   versao: number
 }
 
-export const visaoDe = (b: BarcoJogo): VisaoBarco => ({ estado: b.estado, quem: b.quem, eleicao: b.eleicao, achou: b.achou ?? {}, fora: b.fora ?? [], nomes: b.nomes, versao: b.versao })
+/**
+ * O professor retém as cédulas originais. A cópia entregue ao barco
+ * sinaliza quem já votou sem transmitir a escolha, inclusive em retomadas.
+ */
+export function visaoDe(b: BarcoJogo): VisaoBarco {
+  const { estado: s, eleicao, quem, nomes, versao } = b
+  const op = s.opportunity
+  const votou = (votos: Record<string, string>) => Object.fromEntries(Object.keys(votos).map(p => [p, true as const]))
+  const estado: GameState = {
+    ...s, reflections: {}, mood: {}, moodStop: {},
+    opportunity: op?.vote ? { ...op, vote: {
+      ...op.vote, lines: [],
+      ballots: Object.fromEntries(Object.keys(op.vote.ballots ?? {}).map(id => [id, 'registrado'])),
+    } } : op,
+    decisions: s.decisions.map(d => {
+      if (d.vote) return { ...d, vote: { ...d.vote, ballots: [], captainBallot: '' } }
+      if (d.opportunityId.startsWith('m1')) return { ...d, optionLabel: 'Votação sobre o comando',
+        optionId: 'votacao', marks: d.marks.filter(m => !m.criterion.includes('capitão votou')) }
+      return d
+    }),
+    diary: s.diary.map(e => {
+      if (e.kind === 'voto' && e.text.startsWith('Votação (')) return { ...e, text: 'Votação concluída. Veja a decisão do barco.' }
+      if (e.kind === 'voto' && e.text.includes(' Votos: ')) return { ...e, text: 'Votação sobre o comando. ' + e.text.split('. Resultado: ').pop() }
+      if (e.kind === 'voto' && e.text.includes(' Falas registradas: ')) return { ...e, text: e.text.split(' Falas registradas: ')[0] }
+      if (e.kind === 'decisao' && e.text.startsWith('Uma votação sobre o comando:')) return { ...e, text: 'Votação sobre o comando.' }
+      return e
+    }),
+  }
+  return { estado, quem, eleicao: eleicao && { ...eleicao, votos: votou(eleicao.votos) },
+    achou: b.achou ?? {}, fora: b.fora ?? [], nomes, versao }
+}
 
 /** Monta um jogo por barco: mesma rota e mesmo clima para todos (semente da sala), pessoas ligadas aos personagens em ordem. */
 export function iniciarPartida(l: Lobby): Partida {
@@ -85,8 +115,8 @@ const CHAVES_DA_FUNCAO: Record<Exclude<Post, 'comando'>, string[]> = {
   provisoes: ['timing', 'restId', 'talkId', 'quota'],
 }
 
-/** Ações que qualquer pessoa pode mandar: o voto, a objeção e a reflexão. */
-const DE_TODOS = new Set<Action['type']>(['CAST_VOTE', 'OBJECT', 'SET_MOOD', 'SET_REFLECTION', 'OPEN_MUTINY', 'SET_REQUEST'])
+/** Participantes podem votar, objetar, abrir votação e fazer o pedido de sua função. */
+const DE_TODOS = new Set<Action['type']>(['CAST_VOTE', 'OBJECT', 'OPEN_MUTINY', 'SET_REQUEST'])
 /** Ações que ninguém manda pela rede. */
 const PROIBIDAS = new Set<Action['type']>(['NEW_GAME', 'RESTART', 'RESTORE', 'START', 'PICK_CAPTAIN', 'SET_HUMANS', 'SET_CAPTAIN', 'REVOTE'])
 
@@ -157,7 +187,7 @@ export function abrirEleicao(p: Partida, barco: number): Resultado {
   return { ok: true }
 }
 
-export const eleicaoAberta = (b: { eleicao: Eleicao | null }) => !!b.eleicao && !b.eleicao.resultado
+export const eleicaoAberta = (b: { eleicao: Pick<Eleicao, 'resultado'> | null }) => !!b.eleicao && !b.eleicao.resultado
 
 /** Repete a votação que está aberta (a eleição do capitão ou uma votação de cena). */
 export function repetirVotacao(p: Partida, barco: number): Resultado {
@@ -281,8 +311,11 @@ export function aplicarAcao(p: Partida, barco: number, pessoa: string, acao: Rec
   if ((a.type === 'ASSIGN' || a.type === 'CANCEL' || a.type === 'SET_POST') && !char(x.id)) return inv
   if (a.type === 'SET_POST' && !['remo', 'casco', 'navegacao', 'provisoes'].includes(x.post as string)) return inv
   if (a.type === 'SET_LOAD' && !['water', 'food', 'wood'].includes(x.kind as string)) return inv
-  if (a.type === 'SET_MOOD' && !(['ilha1', 'travessia1', 'ilha2', 'travessia2'].includes(x.stage as string) && typeof x.mood === 'string' && (MOODS as readonly string[]).includes(x.mood))) return inv
-  if (a.type === 'SET_REFLECTION' && !(typeof x.text === 'string' && x.text.length <= 1000 && s.decisions.some((d) => d.id === x.decisionId))) return inv
+  // As versões antigas enviavam reflexões individuais ao sair do campo de texto.
+  if (x.type === 'SET_REFLECTION' || x.type === 'SET_MOOD') return inv
+  if (a.type === 'SET_BOAT_SUMMARY' && (!ehCapitao || s.phase !== 'ending' ||
+      x.version !== (s.boatSummary?.version ?? 0) || typeof x.text !== 'string' ||
+      !x.text.trim() || x.text.length > 800)) return inv
   if (a.type === 'SET_FN') {
     if (!x.patch || typeof x.patch !== 'object') return inv
     const pt = x.patch as Record<string, unknown>

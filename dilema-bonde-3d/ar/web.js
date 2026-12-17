@@ -6,7 +6,7 @@ import { criarAvisos } from './avisos.js?v=20261107-ra4';
 
 import {lerConfig,grupos} from '../js/configuracao.js?v=20261107-ra12';
 import {PERFIS,qualidadeDoAparelho,adaptarResolucao} from '../js/qualidade.js?v=20261107-ra12';
-import {ligarInterface} from '../js/interface.js?v=20261107-ra12';
+import {ligarInterface} from '../js/interface.js?v=20261217';
 import {criarRotulos} from '../js/rotulos.js?v=20261107-ra12';
 
 export async function preparar({ informar, config=lerConfig() }) {

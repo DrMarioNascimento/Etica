@@ -3,7 +3,7 @@ import { renderAluno, acaoAluno, novoLocal, temaFamilia } from "../views/aluno.j
 import { tickLazer, tocar } from "../views/lazer.js";
 import { ico } from "../views/desenho.js";
 import { montar, setPath } from "../ui.js";
-import { ouvirEstado, entrarNaSala, enviarAcao, lerSala, normalizar, marcarPresencaAluno } from "./transporte.js";
+import { ouvirAluno, entrarNaSala, enviarAcao, lerSala, normalizar, marcarPresencaAluno } from "./transporte.js";
 
 const app = document.getElementById("app");
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -54,7 +54,9 @@ function jogar(id) {
   const m = montar(root, () => (st ? (st.alunos[id] ? `<div class="phone"${temaFamilia(st, id)}>${renderAluno(st, id, loc)}</div>` : `<div class="phone"><div class="bd"><h2>Você saiu desta sala</h2><p class="muted">O professor tirou você da sala ou a sala foi reiniciada. Se foi engano, toque em “Entrar de novo” e use o mesmo nome.</p><button class="btn" data-a="sair-sala">Entrar de novo</button></div></div>`) : `<div class="phone"><div class="bd"><p class="muted">Conectando à sala…</p></div></div>`),
     (a, el) => { if (a === "sair-sala") { sessionStorage.removeItem(CH); location.reload(); return false; } return acaoAluno(a, el, { st, id, loc, dispatch }); },
     (path, v) => setPath(loc, path, v));
-  ouvirEstado(codigo, (novo) => { st = novo; m.draw(); }, () => {});
+  ouvirAluno(codigo, id, (novo) => { st = novo; m.draw(); }, () => {
+    root.innerHTML = `<div class="phone"><div class="bd"><p class="muted">Não foi possível abrir seu registro nesta sala.</p><button class="btn" data-a="sair-sala">Entrar de novo</button></div></div>`;
+  });
   marcarPresencaAluno(codigo);   // R43: o professor vê quem está com a tela aberta
   m.draw(true);
   // Momento do Lazer: o relógio dos mini jogos roda neste celular
@@ -64,7 +66,7 @@ function jogar(id) {
     if (som) tocar(som);
     m.draw();
   }, 110);
-  window.__aluno = { get st() { return st; }, id };
+  if (localStorage.getItem("SALA_FALSA") === "1") window.__aluno = { get st() { return st; }, id };
 }
 
 (async () => {

@@ -6,6 +6,7 @@
 // Para testar sem rede: localStorage.setItem('SALA_FALSA', '1') troca o Firestore por um banco local entre abas.
 
 import { JOGO, normalizar } from "./entrada.js";
+import { visaoPublica, visaoIndividual, juntarVisoes } from "./visoes.js";
 export { normalizar };
 
 const VERSAO_FIREBASE = '12.17.1';
@@ -111,7 +112,7 @@ export async function conectar() {
 
 // ---------------------------------------------------------------- professor (anfitrião)
 const PUB_MIN_MS = 250;
-const ACOES_DO_ALUNO = new Set(['achei', 'alvara', 'controle', 'lance', 'lazer', 'mente', 'palpite', 'palpitePct', 'pequena', 'prever', 'propor', 'quem', 'voto', 'final']);
+const ACOES_DO_ALUNO = new Set(['achei', 'alvara', 'controle', 'lance', 'lazer', 'mente', 'palpite', 'palpitePct', 'pequena', 'prever', 'propor', 'quem', 'voto', 'prev5']);
 
 export async function abrirSala(jogo, aoEntrar, aoAcao) {
   const b = await conectar();
@@ -135,6 +136,20 @@ function ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao) {
   let guardado = []; try { guardado = JSON.parse(localStorage.getItem('SALA-MAPA-' + codigo) || '[]'); } catch {}
   const mapa = new Map(guardado);   // uid do aluno → id no jogo (guardado no aparelho, para o professor poder recarregar a página)
   const processados = new Set();
+  let estadoAtual;
+  const anteriores = new Map();
+  function publicarIndividual(u, dados) {
+    const j = JSON.stringify(dados);
+    if (anteriores.get(u) === j) return;
+    anteriores.set(u, j);
+    b.gravar(`salas/${codigo}/visoes/${u}`, { uid: u, j, em: b.agora() }).catch(() => {
+      if (anteriores.get(u) === j) anteriores.delete(u);
+    });
+  }
+  function desvincular(u, id) {
+    mapa.delete(u);
+    publicarIndividual(u, { id, saiu: true });
+  }
   let ultimo = '', ultimoEm = 0, timer = 0, pendente = null;
   const salvarMapa = () => { try { localStorage.setItem('SALA-MAPA-' + codigo, JSON.stringify([...mapa])); } catch {} };
   const desligar = [];
@@ -160,10 +175,11 @@ function ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao) {
         if (!r || !r.ok) { await responder(id, { ok: false, erro: (r && r.erro) || 'A entrada não está liberada.', dados: { cod: r && r.cod } }, p.uid); return; }
         const idJogo = r.id;
         if (mapa.get(p.uid) !== idJogo) {
-          for (const [u, i] of [...mapa]) if (i === idJogo && u !== p.uid) mapa.delete(u);   // quem volta de outro aparelho assume o lugar
+          for (const [u, i] of [...mapa]) if (i === idJogo && u !== p.uid) desvincular(u, i);   // quem volta de outro aparelho assume o lugar
           mapa.set(p.uid, idJogo);
           salvarMapa();
         }
+        if (estadoAtual?.alunos[idJogo]) publicarIndividual(p.uid, visaoIndividual(estadoAtual, idJogo));
         observar(p.uid, idJogo);
         await responder(id, { ok: true, dados: { id: idJogo } }, p.uid);
       } else if (p.tipo === 'aluno') {
@@ -178,7 +194,10 @@ function ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao) {
   return {
     codigo, uid,
     publicar(estado) {
-      const j = JSON.stringify(estado);
+      // O estado completo e a pilha de desfazer ficam no aparelho do professor.
+      estadoAtual = estado;
+      for (const [u, i] of mapa) publicarIndividual(u, visaoIndividual(estado, i));
+      const j = JSON.stringify(visaoPublica(estado));
       if (j === ultimo || j === pendente) return;
       pendente = j;
       const espera = Math.max(0, PUB_MIN_MS - (Date.now() - ultimoEm));
@@ -186,7 +205,7 @@ function ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao) {
     },
     sinalDe: (id) => (sinais.has(id) ? (Date.now() - sinais.get(id)) / 1000 : Infinity),   // segundos sem sinal
     removerVinculo(id) {
-      for (const [u, i] of mapa) if (i === id) mapa.delete(u);
+      for (const [u, i] of mapa) if (i === id) desvincular(u, i);
       sinais.delete(id); salvarMapa();
     },
     entradaLiberada(sim) { return b.atualizar('salas/' + codigo, { info: JSON.stringify({ jogo: JOGO, liberada: !!sim }) }); },
@@ -208,6 +227,25 @@ export async function lerSala(codigo) {
 export async function ouvirEstado(codigo, cb, erro) {
   const b = await conectar(); await b.identificar();
   return b.ouvir(`salas/${codigo}/pub/estado`, (d) => { if (d && d.j) { try { cb(JSON.parse(d.j)); } catch { /* publicação ilegível */ } } }, erro);
+}
+
+export async function ouvirAluno(codigo, id, cb, erro) {
+  const b = await conectar(), uid = await b.identificar();
+  let publico, meu;
+  const juntar = () => {
+    if (!publico) return;
+    // Também aceita a sessão iniciada pelo professor com o código anterior.
+    if (publico.formato !== 2) { cb(publico); return; }
+    const st = juntarVisoes(publico, meu, id);
+    if (st) cb(st);
+  };
+  const offMeu = b.ouvir(`salas/${codigo}/visoes/${uid}`, (d) => {
+    if (d?.uid !== uid || !d.j) return;
+    try { meu = JSON.parse(d.j); } catch { return; }
+    juntar();
+  }, erro);
+  const offSala = await ouvirEstado(codigo, (s) => { publico = s; juntar(); }, erro);
+  return () => { offSala?.(); offMeu?.(); };
 }
 
 export async function marcarPresencaTelao(codigo) {

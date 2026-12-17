@@ -207,7 +207,7 @@ export type Action =
   | { type: 'OPEN_MUTINY'; who?: CharId }
   | { type: 'RESOLVE_VOTE' }
   | { type: 'SET_MOOD'; stage: StageId; mood: string }
-  | { type: 'SET_REFLECTION'; decisionId: string; text: string }
+  | { type: 'SET_BOAT_SUMMARY'; version: number; text: string }
   | { type: 'RESTORE'; state: GameState }
   | { type: 'RESTART' }
 
@@ -695,7 +695,7 @@ function reducerBase(state: GameState, action: Action): GameState {
       addTension(s, -4)
       for (const id of CHAR_ORDER) s.crew[id].trust = clamp(s.crew[id].trust + 3)
       finalize(s, def, {
-        label: isC2 ? 'Votação aberta: os dois nomes mais votados passam à votação final' : `Votação aberta, resultado: ${winnerLabel}`,
+        label: isC2 ? 'Os dois nomes mais votados passam à votação final' : `Resultado da votação: ${winnerLabel}`,
         marks: voteOpt.marks,
         effect: winnerOpt.effect,
         vote: record,
@@ -709,8 +709,10 @@ function reducerBase(state: GameState, action: Action): GameState {
       s.moodStop = { ...s.moodStop, [action.stage]: stopOf(s) }
       break
 
-    case 'SET_REFLECTION':
-      s.reflections[action.decisionId] = action.text
+    case 'SET_BOAT_SUMMARY':
+      if (s.mode !== 'grupo' || s.phase !== 'ending' || action.version !== (s.boatSummary?.version ?? 0) ||
+          typeof action.text !== 'string' || !action.text.trim() || action.text.length > 800) return state
+      s.boatSummary = { version: action.version + 1, text: action.text.trim() }
       break
   }
   return s
