@@ -42,22 +42,30 @@ export function Professor() {
   const [versao, setVersao] = useState(0)
   const salvarEm = useRef<ReturnType<typeof setTimeout> | 0>(0)
 
-  const guardarPartida = useCallback(() => {
-    if (salvarEm.current) return
-    salvarEm.current = setTimeout(() => {
-      salvarEm.current = 0
-      const l = lobbyRef.current
-      if (!l || !partida.current) return
-      try {
-        localStorage.setItem('deriva-partida:' + l.codigo, JSON.stringify(partida.current))
-      } catch {}
-    }, 1000)
+  const salvarAgora = useCallback(() => {
+    if (salvarEm.current) clearTimeout(salvarEm.current)
+    salvarEm.current = 0
+    const l = lobbyRef.current
+    if (!l || !partida.current) return
+    try {
+      localStorage.setItem('deriva-partida:' + l.codigo, JSON.stringify(partida.current))
+    } catch {
+      setErro('A memória deste navegador está cheia. Mantenha o painel aberto até o final da aula.')
+    }
   }, [])
+  const guardarPartida = useCallback(() => {
+    if (!salvarEm.current) salvarEm.current = setTimeout(salvarAgora, 1000)
+  }, [salvarAgora])
+  useEffect(() => {
+    const guardarPendente = () => { if (salvarEm.current) salvarAgora() }
+    window.addEventListener('pagehide', guardarPendente)
+    return () => window.removeEventListener('pagehide', guardarPendente)
+  }, [salvarAgora])
 
   const publicarBarcos = useCallback((so?: number) => {
     const p = partida.current
     if (!p || !sala.current) return
-    for (const [n, b] of Object.entries(p.barcos)) if (so == null || Number(n) === so) sala.current.publicarBarco(Number(n), visaoDe(b))
+    for (const [n, b] of Object.entries(p.barcos)) if (so == null || Number(n) === so) sala.current.publicarBarco(Number(n), visaoDe(b), b.estado.boatSummary)
   }, [])
 
   /** Uma ação chegou de um celular: o cérebro (este aparelho) confere a permissão, aplica e publica o barco. */
@@ -70,11 +78,12 @@ export function Professor() {
       if (!barco) return
       const r = aplicarAcao(p, barco, idJogo, acao)
       if (!r.ok) return
+      if (acao.type === 'SET_BOAT_SUMMARY') salvarAgora()
+      else guardarPartida()
       publicarBarcos(barco)
-      guardarPartida()
       setVersao((v) => v + 1)
     },
-    [publicarBarcos, guardarPartida],
+    [publicarBarcos, guardarPartida, salvarAgora],
   )
 
   const comecar = () => {
@@ -138,8 +147,16 @@ export function Professor() {
   }, [lobby, versao])
 
   const aoEntrar = useCallback(
-    (nome: string, _uid: string, reassumir: boolean, atual?: string) => {
-      const r = entrar(lobbyRef.current!, nome, reassumir, atual)
+    (nome: string, _uid: string, reassumir: boolean, atual?: string, codigoTroca?: string) => {
+      const l = lobbyRef.current!
+      // Quem volta no mesmo aparelho já tem vínculo. Somente o professor
+      // pode transferir um lugar existente para outra identidade.
+      if (reassumir && !l.participantes.some(p => p.id === atual) &&
+          l.participantes.some(p => p.nome.trim().toLowerCase() === nome.trim().toLowerCase()) &&
+          (!codigoTroca || !window.confirm(`Outro aparelho solicitou o lugar de ${nome}. Confira se ele mostra o código ${codigoTroca}. Transferir o acesso?`))) {
+        return { ok: false, erro: 'O professor não confirmou a troca de aparelho.' }
+      }
+      const r = entrar(l, nome, reassumir, atual)
       if (r.ok && r.lobby !== lobbyRef.current) aplicar(r.lobby)
       return { ok: r.ok, id: r.id, erro: r.erro, cod: r.cod }
     },
@@ -278,6 +295,7 @@ export function Professor() {
   return (
     <Pagina>
       <Topo rotulo="Modo tripulação · professor" titulo={`Sala ${lobby.codigo}`} />
+      {erro && <p role="alert" className="text-destructive text-sm">{erro}</p>}
       <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl border bg-black/20 p-1">
         {(['sala', 'resultados'] as const).map((a) => (
           <button

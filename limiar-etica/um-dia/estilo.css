@@ -633,6 +633,7 @@ details.conceito.mini { margin-top: 6px; }
 .folha svg.grafico { max-width: 100%; }
 .folha * { animation: none !important; }
 @media print {
+  [data-pessoal], #salvar, .botao-i { display: none !important; }
   body.imprimindo > *:not(#folha) { display: none !important; }
   body.imprimindo { background: #fff !important; display: block; min-height: 0; }
   body.imprimindo #folha { position: static; width: auto; padding: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

@@ -19,7 +19,7 @@ import { useGame, useMeuChar } from './store'
 import { textoVisivel, verBarras } from '@/lib/engine/visao'
 import { asset } from '@/lib/asset'
 
-export function EndingScreen() {
+export function EndingScreen({ avisoSintese }: { avisoSintese?: string } = {}) {
   const { state, dispatch, clearSave } = useGame()
   const meu = useMeuChar()
   const outcome = state.outcome
@@ -149,7 +149,7 @@ export function EndingScreen() {
           <EndingDiary refletir={(id) => { caderno.selecionar(id); abrirEvidencia('reflexao') }} />
         </TabsContent>
         <TabsContent value="bussola">
-          {caderno.aberta ? <><SinteseDoBarco /><EndingCompass /></> : <AntesDaBussola caderno={caderno} navegar={abrirEvidencia} />}
+          {caderno.aberta ? <><SinteseDoBarco aviso={avisoSintese} /><EndingCompass /></> : <AntesDaBussola caderno={caderno} navegar={abrirEvidencia} />}
         </TabsContent>
         <TabsContent value="reflexao">
           <EndingReflection caderno={caderno} navegar={abrirEvidencia} />

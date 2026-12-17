@@ -1173,7 +1173,7 @@
         <div class="settings-row">
           <div>
             <div class="settings-row-title">Decisão sob pressão</div>
-            <div class="settings-row-desc">Reduz o tempo de decisão para 3 segundos.</div>
+            <div class="settings-row-desc">O bonde parte após 3 segundos.</div>
           </div>
           <button type="button" class="toggle-switch" id="pressureToggle" role="switch" aria-checked="false" aria-label="Decisão sob pressão">
             <span class="toggle-knob"></span>
@@ -1182,7 +1182,7 @@
         <div class="settings-row">
           <div>
             <div class="settings-row-title" id="scenarioModeLabel">Modo: Clássico</div>
-            <div class="settings-row-desc">No modo livre, ajuste quantas pessoas há em cada trilho.</div>
+            <div class="settings-row-desc">No modo livre, ajuste as quantidades. Alterar a cena reinicia a rodada.</div>
           </div>
           <button type="button" class="toggle-switch" id="freeModeToggle" role="switch" aria-checked="false" aria-label="Modo livre">
             <span class="toggle-knob"></span>
@@ -1198,7 +1198,7 @@
           </button>
         </div>
         <div class="scenario-field">
-          <label for="scenarioTimeSlider">Tempo para decisão <span id="scenarioTimeValue">7 s</span></label>
+          <label for="scenarioTimeSlider">Contagem até a partida <span id="scenarioTimeValue">7 s</span></label>
           <input type="range" id="scenarioTimeSlider" min="1" max="30" step="1" value="7">
         </div>
         <div class="scenario-field">
@@ -1266,9 +1266,9 @@
         <button class="control-icon" aria-label="Reproduzir"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg></button>
         <button class="control-icon" aria-label="Pausar"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" stroke="none" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></button>
         <div class="timer-wrapper">
-          <button type="button" class="timer" id="timerBtn" aria-label="Ajustar tempo de decisão">00:07</button>
+          <button type="button" class="timer" id="timerBtn" aria-label="Ajustar contagem até a partida">00:07</button>
           <div class="timer-popover hidden" id="timerPopover">
-            <label for="timerSlider">Tempo de decisão: <span id="timerSliderValue">7</span>s</label>
+            <label for="timerSlider">Partida em <span id="timerSliderValue">7</span>s</label>
             <input type="range" id="timerSlider" min="1" max="30" step="1" value="7">
             <button type="button" class="timer-popover-ok" id="timerPopoverOk">OK</button>
           </div>
@@ -1312,10 +1312,8 @@
     const switchPath = document.getElementById('switchPath');
     const trolleyNoseMarker = document.getElementById('trolleyNoseMarker');
 
-    // duração do cronômetro de decisão, em segundos — ao chegar a zero sem
-    // escolha do usuário, dispara automaticamente "manter o curso" (a inação,
-    // que é o comportamento padrão clássico do dilema quando ninguém decide).
-    // Ajustável em tempo real pelo slider que abre ao tocar no cronômetro.
+    // O cronômetro controla a partida. Sem comando, o trajeto padrão
+    // é o trilho principal. A rota ainda pode mudar até a bifurcação.
     let DECISION_SECONDS = 7;
     let timeLeft = DECISION_SECONDS;
     let timerInterval = null;
@@ -1445,6 +1443,7 @@
             if (!pendingDecision) pendingDecision = 'manter';
             updatePendingHighlight();
             movementStarted = true;
+            timerEl.disabled = true;
             playDecisionSound();
             startJourney();
           }
@@ -1555,7 +1554,7 @@
       },
       help: {
         title: 'Como jogar',
-        body: '<p>Observe os trilhos e toque em reproduzir para iniciar a contagem. Você pode escolher a rota pelos botões ou pela alavanca e mudar de ideia até o bonde chegar à bifurcação.</p><p>Sem um comando, o bonde segue no trilho principal. Para rever o resultado depois de fechar o painel, use o botão de reflexão.</p>'
+        body: '<p>Observe os trilhos e toque em reproduzir para iniciar a contagem. Você pode escolher a rota pelos botões ou pela alavanca e mudar de ideia até o bonde chegar à bifurcação.</p><p>Sem um comando, o bonde segue no trilho principal. Com o loop contínuo desligado, use o botão de reflexão para rever o resultado antes de reiniciar.</p>'
       },
       heart: {
         title: 'Personagens nos trilhos',
@@ -1572,7 +1571,7 @@
             <button type="button" class="emotion-chip" data-preset="trabalhador">Trabalhador</button>
             <button type="button" class="emotion-chip" data-preset="vinculo">Vínculo afetivo</button>
           </div>
-          <p style="margin-top:10px; font-size:0.9em; color:var(--text-muted);">A cada nova rodada, os personagens voltam a alternar conforme as regras do modo selecionado.</p>
+          <p style="margin-top:10px; font-size:0.9em; color:var(--text-muted);">Trocar o personagem reinicia a rodada. No loop contínuo, os personagens alternam a cada rodada.</p>
         `
       },
       filetext: {
@@ -1585,12 +1584,55 @@
       }
     };
 
+    function emAndamento() {
+      return Boolean(timerInterval || (movementStarted && activeAnimation && activeAnimation.pausedAt === null));
+    }
+    // No modo vertical o aviso de rotação cobre todos os comandos.
+    const horizontal = matchMedia('(orientation: landscape)');
+    let retomarAoVoltar = false;
+    function verificarVisibilidade() {
+      if (document.hidden || !horizontal.matches) {
+        if (emAndamento()) {
+          retomarAoVoltar = true;
+          pauseTimer();
+        }
+      } else if (retomarAoVoltar) {
+        retomarAoVoltar = false;
+        startTimer();
+      }
+    }
+    horizontal.addEventListener('change', verificarVisibilidade);
+    document.addEventListener('visibilitychange', verificarVisibilidade);
+
+    // Não atribuir um comando a outro cenário enquanto se edita a rodada.
+    function assinaturaDaCena() {
+      return [freeMode, mainCount, sideCount, mainPersonPreset, sidePersonPreset, DECISION_SECONDS].join('|');
+    }
+    let painelAberto = null;
+    function abrirPainel(painel) {
+      painelAberto = { cena: assinaturaDaCena(), retomar: emAndamento(), origem: document.activeElement };
+      pauseTimer();
+      painel.classList.remove('hidden');
+      isolarPainel(painel);
+      painel.querySelector('button:not(:disabled)').focus({preventScroll:true});
+    }
+    function fecharPainel(painel) {
+      const anterior = painelAberto;
+      painelAberto = null;
+      painel.classList.add('hidden');
+      isolarPainel(null);
+      if (!anterior) return;
+      if (anterior.cena !== assinaturaDaCena()) resetScene();
+      else if (anterior.retomar) startTimer();
+      anterior.origem?.focus({preventScroll:true});
+    }
+
     function showInfo(key) {
       const data = INFO_CONTENT[key];
       infoTitle.textContent = data.title;
       infoBody.innerHTML = data.body;
       document.getElementById('infoPanel').classList.toggle('info-panel--wide', key === 'filetext');
-      infoOverlay.classList.remove('hidden');
+      abrirPainel(infoOverlay);
 
       // Ativa o chip do preset atual quando o painel de relação emocional abre
       if (key === 'heart') {
@@ -1621,7 +1663,7 @@
     document.getElementById('btnHelp').addEventListener('click', () => showInfo('help'));
     document.getElementById('btnHeart').addEventListener('click', () => showInfo('heart'));
     document.getElementById('btnFileText').addEventListener('click', () => showInfo('filetext'));
-    infoOk.addEventListener('click', () => infoOverlay.classList.add('hidden'));
+    infoOk.addEventListener('click', () => fecharPainel(infoOverlay));
 
     // ---------- som: efeitos sintetizados + trilha do modo Humor ----------
     const humorAudio = new Audio('assets/humor.mp3');
@@ -1815,9 +1857,9 @@
     const scenarioSideValue = document.getElementById('scenarioSideValue');
 
     document.getElementById('btnMap').addEventListener('click', () => {
-      scenarioOverlay.classList.remove('hidden');
+      abrirPainel(scenarioOverlay);
     });
-    scenarioOk.addEventListener('click', () => scenarioOverlay.classList.add('hidden'));
+    scenarioOk.addEventListener('click', () => fecharPainel(scenarioOverlay));
 
     function sincronizarPrazo(segundos) {
       DECISION_SECONDS = segundos;
@@ -1910,9 +1952,9 @@
     const speedValue = document.getElementById('speedValue');
 
     document.getElementById('btnSettings').addEventListener('click', () => {
-      settingsOverlay.classList.remove('hidden');
+      abrirPainel(settingsOverlay);
     });
-    settingsOk.addEventListener('click', () => settingsOverlay.classList.add('hidden'));
+    settingsOk.addEventListener('click', () => fecharPainel(settingsOverlay));
     reduceMotionToggle.addEventListener('click', () => {
       reduceMotion = !reduceMotion;
       reduceMotionToggle.setAttribute('aria-checked', String(reduceMotion));
@@ -1941,9 +1983,9 @@
     // A mesma regra de contagens serve ao PC, ao smartphone e à maquete.
     let houveComando = false;
     let resultadoDaRodada = null;
-    function isolarResultado(ativo) {
+    function isolarPainel(painel) {
       for (const item of ethicsOverlay.parentElement.children) {
-        if (item !== ethicsOverlay) item.inert = ativo;
+        item.inert = painel !== null && item !== painel;
       }
     }
     function showEthicsPanel() {
@@ -1953,12 +1995,12 @@
       EticaBonde.montar(ethicsList, resultadoDaRodada, false);
       ethicsOk.textContent = loopContinuo ? 'Próxima rodada' : 'Fechar';
       ethicsOverlay.classList.remove('hidden');
-      isolarResultado(true);
+      isolarPainel(ethicsOverlay);
       ethicsList.scrollTop = 0;
       ethicsTitle.focus();
     }
     function fecharResultado() {
-      isolarResultado(false);
+      isolarPainel(null);
       ethicsOverlay.classList.add('hidden');
       ethicsList.replaceChildren();
     }
@@ -2215,6 +2257,7 @@
       activeAnimation = null;
       decided = false;
       movementStarted = false;
+      timerEl.disabled = false;
       pendingDecision = null;
       committedDecision = null;
       houveComando = false;
@@ -2233,6 +2276,9 @@
       document.getElementById('sideBurst').classList.remove('impact-burst-active');
       clearGhosts();
       fecharResultado();
+      painelAberto = null;
+      retomarAoVoltar = false;
+      scenarioOverlay.classList.add('hidden');
       infoOverlay.classList.add('hidden');
       settingsOverlay.classList.add('hidden');
       resetTimer();
@@ -2276,7 +2322,7 @@
     // popover do cronômetro: toca no tempo para abrir um slider e escolher
     // quantos segundos o usuário tem para decidir
     function openTimerPopover() {
-      if (decided) return;
+      if (decided || movementStarted) return;
       pauseTimer();
       timerSlider.value = DECISION_SECONDS;
       timerSliderValue.textContent = DECISION_SECONDS;

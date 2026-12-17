@@ -15,7 +15,13 @@ export function consultaDoBalanco(consultas, oportunidades) {
   }
   return oportunidades
     ? `Você consultou a informação em ${consultas} de ${oportunidades} oportunidades.`
-    : 'Nenhuma informação complementar esteve disponível nas decisões registradas.';
+    : 'Não houve registro de botão de consulta visível nas decisões deste dia.';
+}
+
+// Uma abertura comprova que a opção estava acessível. Sem abertura, uma
+// partida antiga não informa se o botão chegou a aparecer na tela.
+export function teveOportunidade(registro) {
+  return registro.consultou === true || (registro.exibida === true && registro.consultou === false);
 }
 
 export function indicadoresDaSessao(pontos, registros = []) {
@@ -31,12 +37,14 @@ export function indicadoresDaSessao(pontos, registros = []) {
     return depois?.nivel === antes.nivel && typeof antes.consultou === 'boolean' &&
       typeof depois.consultou === 'boolean' ? [{ antes, depois }] : [];
   });
+  const comparaveis = pares.filter(p => teveOportunidade(p.antes) && teveOportunidade(p.depois));
   return {
     oportunidades: oportunidades.length,
     consultas: oportunidades.filter(p => p.abriuInfo === true).length,
     tempos, nTempos: arr.length, mediana, pares: pares.length,
-    antes: pares.filter(p => p.antes.consultou).length,
-    depois: pares.filter(p => p.depois.consultou).length,
+    paresConsulta: comparaveis.length,
+    antes: comparaveis.filter(p => p.antes.consultou).length,
+    depois: comparaveis.filter(p => p.depois.consultou).length,
     repetidas: pares.filter(p => p.antes.escolha === p.depois.escolha).length
   };
 }

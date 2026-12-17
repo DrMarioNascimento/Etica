@@ -20,9 +20,10 @@ Esta pasta não substitui `deriva/` (versão 3D anterior).
 
 Licença: [aviso da edição](LICENSE.md) e [licença do repositório](../LICENSE.md).
 
-## Revisão de manutenção — 12/12/2026
+## Verificação de 17/12/2026
 
-- A [base ética e escrita](docs/BASE_ETICA_E_ESCRITA.md) e as [regras de sala](docs/SALA.md) orientam alterações no código e nas narrativas.
-- O [mapa mental da edição](../assets/mapas/deriva-etica.webp) está disponível na seção de mapas do portal de Ética.
-- A configuração `next.config.mjs` exporta um site estático e usa `NEXT_PUBLIC_BASE_PATH`. Como `ignoreBuildErrors` está habilitado, um build sozinho não comprova a correção de tipos: convém executar `pnpm exec tsc --noEmit` e os scripts de auditoria pertinentes antes de publicar.
-- A revisão atual conferiu a documentação e o código existente; não executou novamente a compilação, os testes de partida ou as sessões reais com Firebase.
+A compilação inclui a verificação de tipos. Para conferir o fechamento em grupo, rode `npx tsx scripts/sala-check.ts 5 4`. A suíte testa a edição pela pessoa no comando, a recusa de uma edição desatualizada e a ausência de cédulas e textos pessoais na projeção coletiva.
+
+O Diário reúne os acontecimentos. A reflexão é opcional e fica na memória da tela. A Bússola pode ser aberta sem digitar. No modo Tripulação, o comando redige a síntese do barco em outro campo e confirma o envio. Cada integrante recebe uma cópia vinculada à sua identidade. A troca de aparelho requer a conferência do código pelo professor.
+
+O painel docente conserva as decisões e as sínteses da sessão. Para mostrar a turma, projete o telão. Na atualização do site, prefira o intervalo entre aulas e recarregue cada tela antes de iniciar a próxima sessão.

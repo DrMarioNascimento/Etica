@@ -151,6 +151,7 @@ test('As retomadas comparam as ações, independentemente da ordem sorteada', as
     assert.deepEqual([...r.ordem].sort(), [0, 1, 2, 3, 4]);
     assert.equal(r.opcoes.length, r.leituras.length);
     r.escolha = r.par;
+    r.exibida = true;
     r.consultou = true;
   }
   ultima[0].escolha = 4;
@@ -165,4 +166,27 @@ test('As retomadas comparam as ações, independentemente da ordem sorteada', as
   }
   const r = indicadoresDaSessao([], [primeira, papeis, ultima]);
   assert.deepEqual([r.pares, r.antes, r.depois, r.repetidas], [4, 4, 3, 3]);
+});
+
+test('Uma consulta fora da tela não entra na comparação, mas as duas ações permanecem', async () => {
+  const { prepararRodadas, cruzarRodadas } = await import('../retomadas.js');
+  const rodadas = prepararRodadas(() => .42);
+  const [primeira, , ultima] = rodadas;
+  for (const r of [...primeira, ...ultima]) {
+    r.escolha = 0;
+    r.exibida = r.par !== 0;
+    r.consultou = false;
+  }
+  const porPar = (rodada, n) => rodada.find(x => x.par === n);
+  porPar(primeira, 0).consultou = true;
+  porPar(primeira, 1).consultou = true;
+  // Versão anterior sem registro de visibilidade.
+  delete porPar(ultima, 2).exibida;
+  const pares = cruzarRodadas(primeira, ultima);
+  assert.deepEqual(pares.map(p => p.repetiuConsulta), [null, false, null, true]);
+  const r = indicadoresDaSessao([], rodadas);
+  assert.deepEqual([r.pares, r.repetidas, r.paresConsulta, r.antes, r.depois], [4, 4, 2, 1, 0]);
+  for (const r of ultima) r.exibida = false;
+  const sem = indicadoresDaSessao([], rodadas);
+  assert.deepEqual([sem.pares, sem.repetidas, sem.paresConsulta, sem.antes, sem.depois], [4, 4, 0, 0, 0]);
 });

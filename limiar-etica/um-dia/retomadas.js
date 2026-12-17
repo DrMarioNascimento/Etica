@@ -1,3 +1,5 @@
+import { teveOportunidade } from './balanco.js?v=2.11b';
+
 // Cada par mantém o conflito e as estratégias de ação, com duas histórias diferentes.
 export const PARES = [
   {
@@ -264,7 +266,8 @@ export function cruzarRodadas(primeira, segunda) {
       antes,
       depois,
       repetiuEscolha: antes.escolha === depois.escolha,
-      repetiuConsulta: antes.consultou === depois.consultou
+      repetiuConsulta: teveOportunidade(antes) && teveOportunidade(depois)
+        ? antes.consultou === depois.consultou : null
     };
   });
 }

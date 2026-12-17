@@ -1,6 +1,6 @@
 // Telão: só lê o que o professor publica. Abre pelo link ?sala=CÓDIGO (ou digitando o código) e ocupa a tela toda.
 import { renderTelao } from "../views/telao.js";
-import { ouvirEstado, marcarPresencaTelao, lerSala, normalizar } from "./transporte.js";
+import { ouvirEstado, marcarPresencaTelao, lerSala, normalizar, AVISO_VERSAO } from "./transporte.js";
 
 import { codigoValido, formularioCodigo, linkAluno, mensagemCodigo } from "./entrada.js";
 
@@ -25,6 +25,7 @@ async function ligar() {
   let info;
   try { info = await lerSala(codigo); } catch { pedirCodigo("Não consegui verificar a sala. Confira a conexão e tente novamente."); return; }
   if (!info) { pedirCodigo("Sala não encontrada. Confira o código."); return; }
+  if (!info.compativel) { pedirCodigo(AVISO_VERSAO); return; }
   marcarPresencaTelao(codigo);
   document.body.classList.add("so-telao");
   app.innerHTML = `<div class="telao" id="telao"><button class="btn sm sec fsbtn" id="fs">⛶ Tela cheia</button><div id="telaoIn"></div></div>`;
@@ -36,7 +37,7 @@ async function ligar() {
     ultimo = st;
     tin.innerHTML = renderTelao(st, qr ? `<div class="pro-qr">${qr}</div>` : "");
     telao.dataset.ano = st.ano || 1;
-  }, () => pedirCodigo("Não consegui abrir o telão desta sala."));
+  }, (e) => pedirCodigo(e?.message === AVISO_VERSAO ? AVISO_VERSAO : "Não consegui abrir o telão desta sala."));
   fs.onclick = () => {
     if (document.fullscreenElement || telao.classList.contains("cheio")) { if (document.fullscreenElement) document.exitFullscreen(); telao.classList.remove("cheio"); }
     else if (telao.requestFullscreen) telao.requestFullscreen().catch(() => telao.classList.add("cheio"));

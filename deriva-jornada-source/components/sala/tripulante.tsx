@@ -30,7 +30,7 @@ import { RecentLog } from '@/components/game/recent-log'
 import { RouteStrip } from '@/components/game/route-strip'
 import { GameContext, PapelContext, useGame } from '@/components/game/store'
 import { atualizarNomesRegistrados } from '@/lib/engine/nomes'
-import { enviarAcao, ouvirBarco } from '@/lib/sala/transporte'
+import { enviarAcao, ouvirBarco, ouvirSintese } from '@/lib/sala/transporte'
 import type { VisaoBarco } from '@/lib/sala/partida'
 import { corDoBarco, porBarco } from '@/lib/sala/lobby'
 import { presentes, todosAcharam } from '@/lib/sala/partida'
@@ -55,9 +55,29 @@ export function Tripulante({ codigo, barco, eu, nomes, bot = false }: { codigo: 
 
   useEffect(() => {
     let off: (() => void) | undefined
-    ouvirBarco<VisaoBarco>(codigo, barco, (v) => setVisao(v ? { ...v, estado: atualizarNomesRegistrados(v.estado) } : v)).then((f) => (off = f))
-    return () => off?.()
-  }, [codigo, barco])
+    let ativo = true
+    setVisao(null)
+    ouvirBarco<VisaoBarco>(codigo, barco, (v) => {
+      if (ativo && v) setVisao({ ...v, estado: atualizarNomesRegistrados(v.estado) })
+    }).then(f => { if (ativo) off = f; else f() })
+    return () => { ativo = false; off?.() }
+  }, [codigo, barco, eu])
+
+  const [sintese, definirSintese] = useState<GameState['boatSummary']>()
+  const [falha, definirFalha] = useState(false)
+  const precisaSintese = !!visao?.versaoSintese && visao.estado.phase === 'ending'
+  useEffect(() => {
+    definirSintese(undefined)
+    definirFalha(false)
+    if (!precisaSintese) return
+    let ativo = true
+    let off: (() => void) | undefined
+    const erro = () => { if (ativo) definirFalha(true) }
+    ouvirSintese(codigo, barco, eu, s => {
+      if (ativo) { definirSintese(s); definirFalha(false) }
+    }, erro).then(f => { if (ativo) off = f; else f() }, erro)
+    return () => { ativo = false; off?.() }
+  }, [codigo, barco, eu, precisaSintese])
 
   const kBrief = `deriva-papel-${codigo}-${eu}`
   useEffect(() => {
@@ -175,7 +195,8 @@ export function Tripulante({ codigo, barco, eu, nomes, bot = false }: { codigo: 
       </Pagina>
     )
   }
-  const s = visao.estado
+  const recebida = precisaSintese && sintese?.version === visao.versaoSintese ? sintese : undefined
+  const s = { ...visao.estado, boatSummary: recebida }
   const capitao = !!meuChar && s.captain === meuChar
 
   return (
@@ -199,7 +220,9 @@ export function Tripulante({ codigo, barco, eu, nomes, bot = false }: { codigo: 
         ) : (!jaBriefou || briefing) && s.phase !== 'ending' ? (
           <Briefing meuChar={meuChar} capitao={capitao} onFechar={fecharBriefing} resultado={visao.eleicao?.resultado && visao.eleicao.resultado.vencedor === s.captain ? visao.eleicao.resultado : null} nomes={visao.nomes} quem={visao.quem} />
         ) : s.phase === 'ending' ? (
-          <EndingScreen />
+          <EndingScreen avisoSintese={precisaSintese && !recebida
+            ? falha ? 'Não foi possível ler a síntese. Avise o professor e confira a conexão.' : 'Aguardando a síntese do barco. Se demorar, avise o professor.'
+            : undefined} />
         ) : capitao ? (
           <>
             <Faixa />

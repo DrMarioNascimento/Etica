@@ -3,6 +3,10 @@
 // e mandam pedidos. Esta edição usa a coleção salasEtica, distinta da coleção salas do Lab RA.
 // A configuração Web é pública por desenho; a proteção vem do login e das regras do Firestore.
 import { configuracaoSalaEtica, salaTesteAtiva } from './config-etica'
+import type { VisaoBarco } from './partida'
+import type { GameState } from '@/lib/engine/types'
+
+type Sintese = NonNullable<GameState['boatSummary']>
 
 export const normalizar = (c: unknown) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5)
 export const gerarCodigo = () => {
@@ -241,6 +245,7 @@ export type AoEntrar = (
   uid: string,
   reassumir: boolean,
   atual: string | undefined,
+  codigoTroca?: string,
 ) => { ok: boolean; id?: string; erro?: string; cod?: number }
 export type AoAcao = (acao: Record<string, any>, idJogo: string) => void
 
@@ -249,7 +254,7 @@ export interface Anfitriao {
   uid: string
   publicar(estado: unknown): void
   /** Visão de um barco (documento próprio, para não passar do limite de tamanho do Firestore). */
-  publicarBarco(barco: number, visao: unknown): void
+  publicarBarco(barco: number, visao: VisaoBarco, sintese?: Sintese): void
   entradaLiberada(sim: boolean): Promise<void>
   ouvirTelao(cb: (d: Record<string, any> | null) => void): () => void
   encerrar(): void
@@ -285,6 +290,24 @@ function ligarAnfitriao(b: Banco, codigo: string, uid: string, aoEntrar: AoEntra
     guardado = JSON.parse(localStorage.getItem('DERIVA-MAPA-' + codigo) || '[]')
   } catch {}
   const mapa = new Map<string, string>(guardado) // uid do participante → id no jogo (guardado para o professor poder recarregar a página)
+  // Uma escrita por pessoa somente quando há síntese ou troca de aparelho.
+  // A versão pública indica a atualização sem carregar o texto.
+  const resumos = new Map<string, { barco: number; sintese: Sintese }>()
+  const entregues = new Map<string, string>()
+  const caminhoPrivado = (u: string) => `salas/${codigo}/visoes/sintese-${u}`
+  function distribuir(u: string, id: string) {
+    const r = resumos.get(id)
+    if (!r) {
+      if (entregues.delete(u)) void b.apagar(caminhoPrivado(u)).catch(() => {})
+      return
+    }
+    const j = JSON.stringify({ barco: r.barco, id, ...r.sintese })
+    if (entregues.get(u) === j) return
+    entregues.set(u, j)
+    void b.gravar(caminhoPrivado(u), { uid: u, j, em: b.agora() }).catch(() => {
+      if (entregues.get(u) === j) entregues.delete(u)
+    })
+  }
   const processados = new Set<string>()
   let ultimo = ''
   let ultimoEm = 0
@@ -300,18 +323,24 @@ function ligarAnfitriao(b: Banco, codigo: string, uid: string, aoEntrar: AoEntra
       try {
         const j = JSON.parse(p.j || '{}')
         if (p.tipo === 'entrar') {
-          const r = aoEntrar(String(j.nome || '').trim().slice(0, 24), p.uid, !!j.reassumir, mapa.get(p.uid))
+          const r = aoEntrar(String(j.nome || '').trim().slice(0, 24), p.uid, !!j.reassumir, mapa.get(p.uid),
+            typeof j.codigoTroca === 'string' && /^[A-Z0-9]{5}$/.test(j.codigoTroca) ? j.codigoTroca : undefined)
           if (!r || !r.ok) {
             await responder(id, { ok: false, erro: (r && r.erro) || 'A entrada não está liberada.', dados: { cod: r && r.cod } }, p.uid)
           } else {
             const idJogo = r.id as string
             if (mapa.get(p.uid) !== idJogo) {
-              for (const [u, i] of [...mapa]) if (i === idJogo && u !== p.uid) mapa.delete(u) // quem volta de outro aparelho assume o lugar
+              for (const [u, i] of [...mapa]) if (i === idJogo && u !== p.uid) {
+                mapa.delete(u)
+                entregues.delete(u)
+                void b.apagar(caminhoPrivado(u)).catch(() => {})
+              }
               mapa.set(p.uid, idJogo)
               try {
                 localStorage.setItem('DERIVA-MAPA-' + codigo, JSON.stringify([...mapa]))
               } catch {}
             }
+            distribuir(p.uid, idJogo)
             await responder(id, { ok: true, dados: { id: idJogo } }, p.uid)
           }
         } else if (p.tipo === 'aluno') {
@@ -349,17 +378,26 @@ function ligarAnfitriao(b: Banco, codigo: string, uid: string, aoEntrar: AoEntra
   return {
     codigo,
     uid,
-    publicarBarco(n, visao) {
+    publicarBarco(n, visao, sintese) {
+      for (const id of Object.keys(visao.quem)) {
+        if (sintese && !visao.fora.includes(id)) resumos.set(id, { barco: n, sintese })
+        else resumos.delete(id)
+      }
+      for (const [u, id] of mapa) if (Object.hasOwn(visao.quem, id)) distribuir(u, id)
       const j = JSON.stringify(visao)
       let x = barcos.get(n)
       if (!x) barcos.set(n, (x = { ultimo: '', pendente: null, timer: 0, em: 0 }))
-      if (j === x.ultimo || j === x.pendente) return
+      if (j === (x.pendente ?? x.ultimo)) return
       x.pendente = j
       if (!x.timer) x.timer = setTimeout(() => gravarBarco(n), Math.max(0, PUB_MIN_MS - (Date.now() - x.em)))
     },
     publicar(estado) {
       const j = JSON.stringify(estado)
-      if (j === ultimo || j === pendente) return
+      if ((estado as { fase?: string })?.fase === 'encerrada') {
+        resumos.clear()
+        for (const [u, id] of mapa) distribuir(u, id)
+      }
+      if (j === (pendente ?? ultimo)) return
       pendente = j
       const espera = Math.max(0, PUB_MIN_MS - (Date.now() - ultimoEm))
       if (!timer) timer = setTimeout(gravar, espera)
@@ -372,7 +410,7 @@ function ligarAnfitriao(b: Banco, codigo: string, uid: string, aoEntrar: AoEntra
     },
     encerrar() {
       desligar.forEach((f) => f && f())
-      if (timer) clearTimeout(timer)
+      if (timer) { clearTimeout(timer); gravar() }
       barcos.forEach((x) => x.timer && clearTimeout(x.timer))
     },
   }
@@ -409,7 +447,22 @@ export async function ouvirEstado<T = any>(codigo: string, cb: (e: T) => void, e
   )
 }
 
-/** Visão de um barco: cada celular lê só a do próprio barco. */
+/** O texto só chega à conta vinculada pelo professor ao lugar e ao barco. */
+export async function ouvirSintese(codigo: string, barco: number, pessoa: string,
+  cb: (s?: Sintese) => void, erro: () => void) {
+  const b = await conectar()
+  const uid = await b.identificar()
+  return b.ouvir(`salas/${codigo}/visoes/sintese-${uid}`, d => {
+    if (!d || d.uid !== uid) return cb()
+    try {
+      const r = JSON.parse(d.j)
+      if (r.barco !== barco || r.id !== pessoa || typeof r.text !== 'string' || !Number.isInteger(r.version)) return cb()
+      cb({ text: r.text, version: r.version })
+    } catch { erro() }
+  }, erro)
+}
+
+/** Projeção compartilhada do andamento do barco, sem conteúdo particular. */
 export async function ouvirBarco<T = any>(codigo: string, barco: number, cb: (e: T) => void, erro?: (e: unknown) => void) {
   const b = await conectar()
   await b.identificar()
@@ -436,7 +489,7 @@ export async function marcarPresencaTelao(codigo: string) {
   return setInterval(f, 10000)
 }
 
-export async function entrarNaSala(codigo: string, nome: string, reassumir: boolean): Promise<string> {
+export async function entrarNaSala(codigo: string, nome: string, reassumir: boolean, codigoTroca?: string): Promise<string> {
   const b = await conectar()
   const uid = await b.identificar()
   const info = await lerSala(codigo)
@@ -445,7 +498,7 @@ export async function entrarNaSala(codigo: string, nome: string, reassumir: bool
   const id = await b.adicionar(`salas/${codigo}/pedidos`, {
     uid,
     tipo: 'entrar',
-    j: JSON.stringify({ nome, reassumir: !!reassumir }),
+    j: JSON.stringify({ nome, reassumir: !!reassumir, codigoTroca }),
     em: b.agora(),
   })
   return new Promise<string>((resolve, reject) => {

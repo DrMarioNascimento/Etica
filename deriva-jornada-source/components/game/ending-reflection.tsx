@@ -86,7 +86,7 @@ export function AntesDaBussola({ caderno, navegar }: Abertura) {
 }
 
 /** Só a redação coletiva começa aqui. Não recebe o caderno ou o seu conteúdo. */
-export function SinteseDoBarco() {
+export function SinteseDoBarco({ aviso }: { aviso?: string }) {
   const { state, dispatch } = useGame()
   const comanda = useSouCapitao()
   const atual = state.boatSummary
@@ -103,8 +103,9 @@ export function SinteseDoBarco() {
         <p>Quais fatos e divergências mudaram a travessia? Quem arcou com o custo da espera?</p>
         {atual && <p style={{whiteSpace:'pre-wrap', overflowWrap:'anywhere'}}>{atual.text}</p>}
         <p className="text-muted-foreground">Só o comando pode enviar uma síntese combinada. A tripulação e o professor têm acesso. Deixem as respostas pessoais fora deste registro.</p>
+        {aviso && <p role="status">{aviso}</p>}
         {confirmado && <p role="status">Síntese registrada.</p>}
-        {comanda && (!rascunho || confirmado ?
+        {comanda && !aviso && (!rascunho || confirmado ?
           <button type="button" className={botao} onClick={() => { pedir(null); editar({ texto: atual?.text ?? '', versao }) }}>
             {atual ? 'Revisar síntese' : 'Redigir síntese coletiva'}
           </button> :

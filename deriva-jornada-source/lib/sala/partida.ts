@@ -35,8 +35,9 @@ export interface Partida {
   barcos: Record<number, BarcoJogo>
 }
 
-/** Visão publicada de um barco (cada celular lê só o do próprio barco). */
+/** Projeção de jogo compartilhada, sem cédulas ou texto da síntese. */
 export interface VisaoBarco {
+  versaoSintese?: number
   estado: GameState
   quem: Record<string, CharId>
   eleicao: (Omit<Eleicao, 'votos'> & { votos: Record<string, true> }) | null
@@ -55,7 +56,7 @@ export function visaoDe(b: BarcoJogo): VisaoBarco {
   const op = s.opportunity
   const votou = (votos: Record<string, string>) => Object.fromEntries(Object.keys(votos).map(p => [p, true as const]))
   const estado: GameState = {
-    ...s, reflections: {}, mood: {}, moodStop: {},
+    ...s, boatSummary: undefined, reflections: {}, mood: {}, moodStop: {},
     opportunity: op?.vote ? { ...op, vote: {
       ...op.vote, lines: [],
       ballots: Object.fromEntries(Object.keys(op.vote.ballots ?? {}).map(id => [id, 'registrado'])),
@@ -74,7 +75,7 @@ export function visaoDe(b: BarcoJogo): VisaoBarco {
       return e
     }),
   }
-  return { estado, quem, eleicao: eleicao && { ...eleicao, votos: votou(eleicao.votos) },
+  return { estado, quem, versaoSintese: s.boatSummary?.version, eleicao: eleicao && { ...eleicao, votos: votou(eleicao.votos) },
     achou: b.achou ?? {}, fora: b.fora ?? [], nomes, versao }
 }
 
@@ -264,6 +265,7 @@ export function sincronizar(p: Partida, l: Lobby): number[] {
 export function aplicarAcao(p: Partida, barco: number, pessoa: string, acao: Record<string, any>): Resultado {
   const b = p.barcos[barco]
   if (!b) return { ok: false, motivo: 'Barco não encontrado.' }
+  if (!Object.hasOwn(b.quem, pessoa)) return { ok: false, motivo: 'Você não está neste barco.' }
   const eu = b.quem[pessoa]
   if (acao.tipo !== 'ACHEI' && acao.tipo !== 'ELEICAO' && eleicaoAberta(b) && b.estado.phase !== 'captain') return { ok: false, motivo: 'O jogo espera a votação do capitão.' }
   if ((b.fora ?? []).includes(pessoa)) return { ok: false, motivo: 'Você está fora da partida.' }

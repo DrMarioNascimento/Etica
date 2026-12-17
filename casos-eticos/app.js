@@ -151,11 +151,13 @@
     const n = B32.indexOf(s[0]);
     const corpo = s.slice(1, -1);
     const soma = B32.indexOf(s[s.length - 1]);
+    if (n < 1 || n > 6 || corpo.length !== Math.ceil(n * 8 / 5)) return null;
     let bits = '';
     for (const ch of corpo) { const v = B32.indexOf(ch); if (v < 0) return null; bits += v.toString(2).padStart(5, '0'); }
     const bytes = [];
     for (let i = 0; i < n; i++) bytes.push(parseInt(bits.slice(i * 8, i * 8 + 8), 2));
-    if (bytes.some(isNaN) || bytes.reduce((a, b) => a + b, 0) % 32 !== soma) return null;
+    if (/1/.test(bits.slice(n * 8)) || bytes.some(b => b >= CASOS.length * 4) ||
+        bytes.reduce((a, b) => a + b, 0) % 32 !== soma) return null;
     return bytes.map(b => {
       const caso = CASOS[Math.floor(b / 4)];
       if (!caso) return null;
@@ -827,19 +829,20 @@
   /* ---------- área do professor: link para a aula ---------- */
   function areaProfessor() {
     abrirModal(`<div class="kicker">Para a aula</div><h2 class="professor-title" id="modalTitle">Link da turma</h2>
-      <p class="professor-copy">Fixe um caso para todos. Cada participante cai num lugar diferente pelo minuto em que abre, a menos que você fixe também o modo ou o papel.</p>
+      <p class="professor-copy">Escolha um caso para a turma. A roda sorteia uma perspectiva a cada entrada e pode repetir papéis. Para definir um papel específico, use Outros lugares.</p>
       <div class="professor-field"><label class="professor-label" for="pCaso">Caso</label><select id="pCaso">${TEMAS.map((t, i) => `<optgroup label="${esc(t.nome)}">${CASOS.filter(c => c.tema === i + 1).map(c => `<option value="${esc(c.id)}">${esc(c.titulo)}</option>`).join('')}</optgroup>`).join('')}</select></div>
       <div class="professor-field"><label class="professor-label" for="pModo">Modo</label><select id="pModo"><option value="">Roda (sortear)</option><option value="ol">Outros lugares</option><option value="tc">Trajetórias cruzadas</option></select></div>
       <div class="professor-field"><label class="professor-label" for="pPapel">Papel (Outros lugares)</label><select id="pPapel"></select></div>
       <div class="professor-field"><label class="professor-label" for="pLink">Link</label><input class="professor-password" id="pLink" readonly></div>
       <div class="professor-actions"><button class="btn" type="button" id="pCopiar">Copiar link</button></div><p class="professor-status" id="pSt" aria-live="polite"></p>`);
     const sel = id => document.getElementById(id);
-    const atualizar = () => {
+    const atualizar = evento => {
       const caso = porId(sel('pCaso').value);
-      const papelAtual = sel('pPapel').value;
+      const papelAtual = evento?.target === sel('pModo') && !sel('pModo').value ? '' : sel('pPapel').value;
       sel('pPapel').innerHTML = '<option value="">Roda (sortear)</option>' + caso.papeis.map(p => `<option value="${esc(p.id)}">${esc(p.nome)} (${esc(p.papel)})</option>`).join('');
       if (caso.papeis.some(p => p.id === papelAtual)) sel('pPapel').value = papelAtual;
       sel('pPapel').disabled = sel('pModo').value === 'tc';
+      if (sel('pPapel').value && !sel('pModo').value) sel('pModo').value = 'ol';
       const u = new URL(location.href.split('?')[0].split('#')[0]);
       u.searchParams.set('caso', caso.id);
       if (sel('pModo').value) u.searchParams.set('modo', sel('pModo').value);
@@ -866,9 +869,9 @@
       const k = agora.getMinutes() + diaDoAno(agora);
       let ps = perspectivas(caso);
       if (q.get('modo')) ps = ps.filter(p => p.modo === q.get('modo'));
-      if (q.get('papel')) ps = ps.filter(p => p.papel === q.get('papel'));
+      if (q.get('papel') && q.get('modo') !== 'tc') ps = ps.filter(p => p.modo === 'ol' && p.papel === q.get('papel'));
       if (!ps.length) ps = perspectivas(caso);
-      const persp = ps[k % ps.length];
+      const persp = ps[Math.floor(Math.random() * ps.length)];
       novaPartida(caso, persp, ORDEM_ENFASES[k % 3], k);
       return;
     }

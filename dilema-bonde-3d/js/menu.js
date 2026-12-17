@@ -12,8 +12,8 @@ export function criarMenu({pai=document.body,config,aplicar,aoAbrir=()=>{},aoFec
     <label>Cenário<select name="modo"><option value="livre">Livre — configure os dois trilhos</option><option value="classico">Clássico — 3 pessoas e 1 pessoa</option></select></label>
     <div class="menu-grade"><fieldset><legend>Trilho principal</legend><label>Personagens<select name="principal">${opcoes}</select></label><label>Quantidade<input name="nPrincipal" type="number" min="1" max="5" step="1"></label></fieldset>
     <fieldset><legend>Ramal</legend><label>Personagens<select name="ramal">${opcoes}</select></label><label>Quantidade<input name="nRamal" type="number" min="0" max="5" step="1"></label></fieldset></div>
-    <div class="menu-grade"><label data-web>Tempo de decisão (segundos)<input name="tempo" type="number" min="0" max="60"></label><label>Velocidade<select name="velocidade"><option value="6">Lenta</option><option value="12">Normal</option><option value="18">Rápida</option><option value="24">Muito rápida</option></select></label></div>
-    <label class="check" data-web><input name="pressao" type="checkbox"> Pressão de tempo — 3 segundos</label>
+    <div class="menu-grade"><label data-web>Contagem até a partida (segundos)<input name="tempo" type="number" min="0" max="60"></label><label>Velocidade<select name="velocidade"><option value="6">Lenta</option><option value="12">Normal</option><option value="18">Rápida</option><option value="24">Muito rápida</option></select></label></div>
+    <label class="check" data-web><input name="pressao" type="checkbox"> Pressão de tempo — partida em 3 segundos</label>
     <label class="check" data-web><input name="loop" type="checkbox"> Continuar após a reflexão</label><p data-web class="menu-nota">Cada rodada termina com a reflexão. Você decide quando iniciar a próxima.</p>
   </details>
   <details data-secao="visual"><summary>Som, visual e qualidade</summary>

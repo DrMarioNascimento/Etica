@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { BASE } from '@/lib/asset'
-import { entrarNaSala, lerSala, normalizar, ouvirEstado } from '@/lib/sala/transporte'
+import { entrarNaSala, gerarCodigo, lerSala, normalizar, ouvirEstado } from '@/lib/sala/transporte'
 import { porBarco, type Lobby } from '@/lib/sala/lobby'
 import { Cartao, Icone, Pagina, Topo } from './comum'
 import { Tripulante } from './tripulante'
@@ -15,6 +15,7 @@ export function Jogador({ codigoInicial, auto }: { codigoInicial: string; auto?:
   const [id, setId] = useState<string | null>(null)
   const [lobby, setLobby] = useState<Lobby | null>(null)
   const [pedeConfirmar, setPedeConfirmar] = useState(false)
+  const [troca, setTroca] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const chave = (c: string) => 'deriva-aluno-' + c
 
@@ -24,7 +25,9 @@ export function Jogador({ codigoInicial, auto }: { codigoInicial: string; auto?:
       setErro('')
       setPedeConfirmar(false)
       try {
-        const novo = await entrarNaSala(c, n.trim(), reassumir)
+        const codigoTroca = reassumir ? gerarCodigo() : undefined
+        setTroca(codigoTroca ?? '')
+        const novo = await entrarNaSala(c, n.trim(), reassumir, codigoTroca)
         try {
           if (!auto) localStorage.setItem('deriva-nome', n.trim())
           sessionStorage.setItem(chave(c), novo)
@@ -35,6 +38,7 @@ export function Jogador({ codigoInicial, auto }: { codigoInicial: string; auto?:
         if (er.cod === 412) setPedeConfirmar(true)
         else setErro(er.message || 'Não foi possível entrar.')
       }
+      setTroca('')
       setOcupado(false)
     },
     [codigo, nome],
@@ -97,9 +101,10 @@ export function Jogador({ codigoInicial, auto }: { codigoInicial: string; auto?:
               {erro}
             </p>
           )}
+          {troca && <p role="status">Mostre este código ao professor para confirmar a troca de aparelho. <b>{troca}</b></p>}
           {pedeConfirmar && (
             <div className="bg-background/60 flex flex-col gap-2 rounded-xl border p-3">
-              <p className="text-sm font-medium">Já existe “{nome.trim()}” na sala. Pode ser você voltando.</p>
+              <p className="text-sm font-medium">Já existe “{nome.trim()}” na sala. Se você trocou de aparelho, avise o professor para confirmar sua volta.</p>
               <Button className="h-11" onClick={() => entrar(true)}>
                 Sou eu, voltar
               </Button>
