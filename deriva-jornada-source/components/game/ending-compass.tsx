@@ -47,14 +47,14 @@ function VoteDetail({ decision }: { decision: DecisionRecord }) {
       <p className="font-medium">Votação: {v.question}</p>
       <p className="text-muted-foreground">Regra informada antes do voto: {v.rule}</p>
       <ul className="mt-1 flex flex-col gap-0.5">
-        {v.ballots.map((b) => (
+        {state.mode !== 'grupo' && v.ballots.map((b) => (
           <li key={b.who}>
             {CHARS[b.who].name}: {b.choice}{ok(b.reason) ? ` (${b.reason})` : ''}
           </li>
         ))}
       </ul>
       {ok(v.result) && <p className="mt-1">Resultado coletivo: {v.result}</p>}
-      <p>Voto de quem comandava: {v.captainBallot}</p>
+      {state.mode !== 'grupo' && <p>Voto de quem comandava: {v.captainBallot}</p>}
       <p>Ordem executada: {v.executed}</p>
     </div>
   )
@@ -169,7 +169,7 @@ function LensList({
                   }),
                 )}
                 <p className="text-muted-foreground text-xs leading-snug">
-                  {state.mode === 'grupo' ? 'O barco pode discordar desta leitura e registrar os motivos na aba Reflexão.' : 'Você pode discordar desta leitura e registrar os seus motivos na aba Reflexão.'}
+                  {state.mode === 'grupo' ? 'A decisão do barco pode diferir da sua. Reflita em particular na aba Reflexão.' : 'Compare sua decisão com esta leitura. Você pode discordar dela.'}
                 </p>
               </div>
             )}
@@ -215,7 +215,7 @@ export function EndingCompass() {
         <p className="text-muted-foreground text-sm leading-relaxed text-pretty">
           Cada lente mostra em quantos episódios havia um fato {state.mode === 'grupo' ? 'da decisão do barco' : 'da sua decisão'} ligado a ela. Os pontos não são notas de
           valor moral nem medidas de personalidade. Abra uma lente para ver os episódios, os fatos e uma pergunta para
-          discussão.
+          reflexão pessoal.
         </p>
       </header>
 
@@ -276,7 +276,7 @@ export function EndingCompass() {
           open={open}
           setOpen={setOpen}
           decisions={state.decisions}
-          mood={state.mood}
+          mood={state.mode === 'grupo' ? {} : state.mood}
         />
       </section>
 

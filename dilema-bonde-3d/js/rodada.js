@@ -1,16 +1,21 @@
 import { normalizar,grupos,sortear,mudaRodada } from './configuracao.js?v=20261107-ra12';
-import { refletir } from './etica.js?v=20261107-ra12';
+import { refletir } from './etica.js?v=20261217';
 export function criarRodada(m,config,{aoMudar=()=>{},aoResultado=()=>{},som=()=>{}}={}){
-  let c=normalizar(config),fase='pronta',restante=c.pressao?3:c.tempo,pausada=false,bloqueios=new Set(),ocupada=false,resultado=null;
+  let c=normalizar(config),fase='pronta',restante=c.pressao?3:c.tempo,pausada=false,bloqueios=new Set(),ocupada=false,resultado=null,houveComando=false;
   const publicar=()=>aoMudar(api.estado());
-  function zerar(){m.reiniciar();m.definirRota('principal');m.estado.vMax=c.velocidade;fase='pronta';restante=c.pressao?3:c.tempo;pausada=false;resultado=null;publicar();}
-  m.estado.aoImpacto=rota=>{resultado=refletir(c,rota);som('impacto');};
-  m.estado.aoFim=()=>{fase='resultado';resultado ||= refletir(c,m.rota);som('fim');publicar();aoResultado(resultado);};
+  function zerar(){m.reiniciar();m.definirRota('principal');m.estado.vMax=c.velocidade;fase='pronta';restante=c.pressao?3:c.tempo;pausada=false;resultado=null;houveComando=false;publicar();}
+  m.estado.aoImpacto=rota=>{resultado=refletir(c,rota,houveComando?'manual':'padrao');som('impacto');};
+  m.estado.aoFim=()=>{fase='resultado';resultado ||= refletir(c,m.rota,houveComando?'manual':'padrao');som('fim');publicar();aoResultado(resultado);};
   const api={
     config:()=>({...c}),
     estado:()=>({fase,tempo:Math.ceil(restante),pausada,bloqueada:bloqueios.size>0,ocupada,resultado,rota:m.rota,travado:m.estado.travado}),
     bloquear(chave,ativo){if(bloqueios.has(chave)===ativo)return;ativo?bloqueios.add(chave):bloqueios.delete(chave);publicar();},
-    escolher(rota){if(ocupada||bloqueios.size||fase==='resultado')return false;const ok=m.definirRota(rota);publicar();return ok;},
+    escolher(rota){
+      if(ocupada||bloqueios.size||fase==='resultado'||m.estado.travado||!['ramal','principal'].includes(rota))return false;
+      // Confirmar explicitamente a posição inicial conta como um comando.
+      if(rota!==m.rota&&!m.definirRota(rota))return false;
+      houveComando=true;publicar();return true;
+    },
     play(){if(ocupada||bloqueios.size||fase==='resultado')return;if(fase==='pronta'){fase='contagem';som('partir');}else pausada=!pausada;publicar();},
     async nova(config=c,{aleatorio=false}={}){
       if(ocupada)return false;ocupada=true;publicar();

@@ -6,6 +6,7 @@
 // Para testar sem rede: localStorage.setItem('SALA_FALSA', '1') troca o Firestore por um banco local entre abas.
 
 import { JOGO, normalizar } from "./entrada.js";
+import { visaoPublica, visaoIndividual, juntarVisoes } from "./visoes.js";
 export { normalizar };
 
 const VERSAO_FIREBASE = '12.17.1';
@@ -111,7 +112,10 @@ export async function conectar() {
 
 // ---------------------------------------------------------------- professor (anfitrião)
 const PUB_MIN_MS = 250;
-const ACOES_DO_ALUNO = new Set(['achei', 'alvara', 'controle', 'lance', 'lazer', 'mente', 'palpite', 'palpitePct', 'pequena', 'prever', 'propor', 'quem', 'voto', 'final']);
+const FORMATO = 2;
+export const AVISO_VERSAO = 'Aguarde o professor atualizar o painel e retomar a sala no aparelho usado para a aula. Depois, recarregue esta página.';
+const infoSala = (liberada) => JSON.stringify({ jogo: JOGO, liberada: !!liberada, formato: FORMATO });
+const ACOES_DO_ALUNO = new Set(['achei', 'alvara', 'controle', 'lance', 'lazer', 'mente', 'palpite', 'palpitePct', 'pequena', 'prever', 'propor', 'quem', 'voto', 'prev5']);
 
 export async function abrirSala(jogo, aoEntrar, aoAcao) {
   const b = await conectar();
@@ -119,15 +123,24 @@ export async function abrirSala(jogo, aoEntrar, aoAcao) {
   let codigo = null;
   for (let i = 0; i < 8; i++) { const c = gerarCodigo(); if (!(await b.ler('salas/' + c))) { codigo = c; break; } }
   if (!codigo) throw new Error('Não consegui um código livre. Tente de novo.');
-  await b.criar('salas/' + codigo, { dono: uid, jogo, info: JSON.stringify({ jogo, liberada: true }), criadaEm: b.agora() });
+  await b.criar('salas/' + codigo, { dono: uid, jogo, info: infoSala(true), criadaEm: b.agora() });
   return ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao);
 }
 
-export async function retomarSala(codigo, aoEntrar, aoAcao) {
+export async function retomarSala(codigo, aoEntrar, aoAcao, estado) {
   const b = await conectar();
   const uid = await b.identificar();
   const s = await b.ler('salas/' + codigo);
   if (!s || s.dono !== uid || s.jogo !== JOGO) throw new Error('Esta sala não é sua ou já não existe.');
+  const info = JSON.parse(s.info || '{}');
+  if (info.formato != null && info.formato !== FORMATO) throw new Error('Esta sala usa outra versão. Atualize o painel e tente de novo.');
+  if (info.formato == null) {
+    // A edição antiga gravava o motor inteiro em pub/estado. Antes de liberar
+    // celulares e telão, substitua essa cópia pela mesma visão coletiva da sala nova.
+    if (estado?.codigo !== codigo || !estado.ordem || !estado.alunos) throw new Error('Retome a sala no aparelho em que a partida foi salva.');
+    await b.gravar(`salas/${codigo}/pub/estado`, { j: JSON.stringify(visaoPublica(estado)), em: b.agora() });
+    await b.atualizar('salas/' + codigo, { info: infoSala(info.liberada !== false) });
+  }
   return ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao);
 }
 
@@ -135,6 +148,20 @@ function ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao) {
   let guardado = []; try { guardado = JSON.parse(localStorage.getItem('SALA-MAPA-' + codigo) || '[]'); } catch {}
   const mapa = new Map(guardado);   // uid do aluno → id no jogo (guardado no aparelho, para o professor poder recarregar a página)
   const processados = new Set();
+  let estadoAtual;
+  const anteriores = new Map();
+  function publicarIndividual(u, dados) {
+    const j = JSON.stringify(dados);
+    if (anteriores.get(u) === j) return;
+    anteriores.set(u, j);
+    b.gravar(`salas/${codigo}/visoes/${u}`, { uid: u, j, em: b.agora() }).catch(() => {
+      if (anteriores.get(u) === j) anteriores.delete(u);
+    });
+  }
+  function desvincular(u, id) {
+    mapa.delete(u);
+    publicarIndividual(u, { id, saiu: true });
+  }
   let ultimo = '', ultimoEm = 0, timer = 0, pendente = null;
   const salvarMapa = () => { try { localStorage.setItem('SALA-MAPA-' + codigo, JSON.stringify([...mapa])); } catch {} };
   const desligar = [];
@@ -151,19 +178,25 @@ function ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao) {
   };
   for (const [u, i] of mapa) observar(u, i);
   const responder = (pedido, resp, uidAluno) => b.gravar(`salas/${codigo}/respostas/${pedido}`, { uid: uidAluno, ok: !!resp.ok, erro: resp.erro || '', j: JSON.stringify(resp.dados || {}) }).catch(() => {});
-  desligar.push(b.ouvirNovos(`salas/${codigo}/pedidos`, async (id, p) => {
+  // Só processe a fila depois que o professor recuperou o estado e os vínculos.
+  const receber = () => b.ouvirNovos(`salas/${codigo}/pedidos`, async (id, p) => {
     if (processados.has(id)) return; processados.add(id);
     try {
       const j = JSON.parse(p.j || '{}');
       if (p.tipo === 'entrar') {
-        const r = aoEntrar(String(j.nome || '').trim().slice(0, 24), p.uid, !!j.reassumir, mapa.get(p.uid));
+        if (j.formato !== FORMATO) {
+          await responder(id, { ok: false, erro: 'Recarregue a página para entrar com a versão atual da sala.' }, p.uid);
+          return;
+        }
+        const r = aoEntrar(String(j.nome || '').trim().slice(0, 24), p.uid, !!j.reassumir, mapa.get(p.uid), j.confirmacao);
         if (!r || !r.ok) { await responder(id, { ok: false, erro: (r && r.erro) || 'A entrada não está liberada.', dados: { cod: r && r.cod } }, p.uid); return; }
         const idJogo = r.id;
         if (mapa.get(p.uid) !== idJogo) {
-          for (const [u, i] of [...mapa]) if (i === idJogo && u !== p.uid) mapa.delete(u);   // quem volta de outro aparelho assume o lugar
+          for (const [u, i] of [...mapa]) if (i === idJogo && u !== p.uid) desvincular(u, i);   // quem volta de outro aparelho assume o lugar
           mapa.set(p.uid, idJogo);
           salvarMapa();
         }
+        if (estadoAtual?.alunos[idJogo]) publicarIndividual(p.uid, visaoIndividual(estadoAtual, idJogo));
         observar(p.uid, idJogo);
         await responder(id, { ok: true, dados: { id: idJogo } }, p.uid);
       } else if (p.tipo === 'aluno') {
@@ -172,26 +205,42 @@ function ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao) {
         if (idJogo && a && typeof a === 'object' && ACOES_DO_ALUNO.has(a.t)) { a.id = idJogo; aoAcao(a, idJogo); }
       }
     } catch { /* pedido malformado: ignora */ }
-    b.apagar(`salas/${codigo}/pedidos/${id}`).catch(() => {});
-  }));
-  const gravar = () => { timer = 0; if (pendente == null) return; const j = pendente; pendente = null; ultimo = j; ultimoEm = Date.now(); b.gravar(`salas/${codigo}/pub/estado`, { j, em: b.agora() }).catch(() => {}); };
+    finally { b.apagar(`salas/${codigo}/pedidos/${id}`).catch(() => {}); }
+  });
+  let enviando = Promise.resolve();
+  const gravar = () => {
+    timer = 0;
+    if (pendente == null) return enviando;
+    const j = pendente;
+    pendente = null; ultimo = j; ultimoEm = Date.now();
+    enviando = b.gravar(`salas/${codigo}/pub/estado`, { j, em: b.agora() });
+    enviando.catch(() => { if (ultimo === j) ultimo = ''; });
+    return enviando;
+  };
   return {
     codigo, uid,
     publicar(estado) {
-      const j = JSON.stringify(estado);
-      if (j === ultimo || j === pendente) return;
+      // O estado completo e a pilha de desfazer ficam no aparelho do professor.
+      const inicio = !estadoAtual;
+      estadoAtual = estado;
+      if (inicio) desligar.push(receber());
+      for (const [u, i] of mapa) publicarIndividual(u, visaoIndividual(estado, i));
+      const j = JSON.stringify(visaoPublica(estado));
+      // Avançar e voltar antes de 250 ms não pode deixar a etapa intermediária na fila.
+      if (j === ultimo) { clearTimeout(timer); timer = 0; pendente = null; return; }
+      if (j === pendente) return;
       pendente = j;
       const espera = Math.max(0, PUB_MIN_MS - (Date.now() - ultimoEm));
       if (!timer) timer = setTimeout(gravar, espera);
     },
     sinalDe: (id) => (sinais.has(id) ? (Date.now() - sinais.get(id)) / 1000 : Infinity),   // segundos sem sinal
     removerVinculo(id) {
-      for (const [u, i] of mapa) if (i === id) mapa.delete(u);
+      for (const [u, i] of mapa) if (i === id) desvincular(u, i);
       sinais.delete(id); salvarMapa();
     },
-    entradaLiberada(sim) { return b.atualizar('salas/' + codigo, { info: JSON.stringify({ jogo: JOGO, liberada: !!sim }) }); },
+    entradaLiberada(sim) { return b.atualizar('salas/' + codigo, { info: infoSala(sim) }); },
     ouvirTelao(cb) { return b.ouvir(`salas/${codigo}/presenca/telao`, cb); },
-    encerrar() { desligar.forEach((f) => f && f()); clearTimeout(timer); }
+    async encerrar() { clearTimeout(timer); await gravar(); desligar.forEach((f) => f && f()); }
   };
 }
 
@@ -202,12 +251,35 @@ export async function lerSala(codigo) {
   if (!s) return null;
   let info = {}; try { info = JSON.parse(s.info || '{}'); } catch {}
   if ((s.jogo || info.jogo) !== JOGO) return null;
-  return { jogo: JOGO, liberada: info.liberada !== false };
+  return { jogo: JOGO, liberada: info.liberada !== false, compativel: info.formato === FORMATO };
 }
 
 export async function ouvirEstado(codigo, cb, erro) {
   const b = await conectar(); await b.identificar();
-  return b.ouvir(`salas/${codigo}/pub/estado`, (d) => { if (d && d.j) { try { cb(JSON.parse(d.j)); } catch { /* publicação ilegível */ } } }, erro);
+  return b.ouvir(`salas/${codigo}/pub/estado`, (d) => {
+    if (!d?.j) return;
+    let publico;
+    try { publico = JSON.parse(d.j); } catch { erro?.(new Error(AVISO_VERSAO)); return; }
+    if (publico?.formato !== FORMATO) { erro?.(new Error(AVISO_VERSAO)); return; }
+    cb(publico);
+  }, erro);
+}
+
+export async function ouvirAluno(codigo, id, cb, erro) {
+  const b = await conectar(), uid = await b.identificar();
+  let publico, meu;
+  const juntar = () => {
+    if (!publico) return;
+    const st = juntarVisoes(publico, meu, id);
+    if (st) cb(st);
+  };
+  const offMeu = b.ouvir(`salas/${codigo}/visoes/${uid}`, (d) => {
+    if (d?.uid !== uid || !d.j) return;
+    try { meu = JSON.parse(d.j); } catch { return; }
+    juntar();
+  }, erro);
+  const offSala = await ouvirEstado(codigo, (s) => { publico = s; juntar(); }, erro);
+  return () => { offSala?.(); offMeu?.(); };
 }
 
 export async function marcarPresencaTelao(codigo) {
@@ -216,12 +288,13 @@ export async function marcarPresencaTelao(codigo) {
   f(); return setInterval(f, 10000);
 }
 
-export async function entrarNaSala(codigo, nome, reassumir) {
+export async function entrarNaSala(codigo, nome, reassumir, confirmacao) {
   const b = await conectar(); const uid = await b.identificar();
   const info = await lerSala(codigo);
   if (!info) throw new Error('Sala não encontrada. Confira o código.');
+  if (!info.compativel) throw new Error(AVISO_VERSAO);
   // Quem conduz valida a entrada depois de verificar o vínculo anterior; fechar novas entradas não bloqueia retorno.
-  const id = await b.adicionar(`salas/${codigo}/pedidos`, { uid, tipo: 'entrar', j: JSON.stringify({ nome, reassumir: !!reassumir }), em: b.agora() });
+  const id = await b.adicionar(`salas/${codigo}/pedidos`, { uid, tipo: 'entrar', j: JSON.stringify({ nome, reassumir: !!reassumir, confirmacao, formato: FORMATO }), em: b.agora() });
   return new Promise((resolve, reject) => {
     let off, timer;
     const limpar = () => { clearTimeout(timer); off?.(); };

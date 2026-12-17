@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { CHARS } from '@/lib/engine/data'
 import { OPPORTUNITIES, voteRule } from '@/lib/engine/opportunities'
-import { previewFor } from '@/lib/engine/previews'
+import { EpisodeOptions } from './episode-options'
 import { GameIcon, OPP_ICON } from './game-icon'
 import { TargetPicker } from './target-picker'
 import { Avatar } from './primitives'
@@ -57,23 +57,7 @@ export function OpportunitySheet() {
                       <li key={line}>{line}</li>
                     ))}
                   </ul>
-                  {op.consulted && def.consult && (
-                    <p className="border-primary/40 mt-3 border-t pt-3 text-sm text-pretty">
-                      {op.consultText ?? def.consult.text(state)}
-                    </p>
-                  )}
                 </div>
-
-                {def.consult && !op.consulted && (
-                  <Button
-                    variant="outline"
-                    className="h-auto min-h-12 justify-start py-2.5 text-left whitespace-normal"
-                    onClick={() => dispatch({ type: 'CONSULT' })}
-                  >
-                    <GameIcon name="consulta" size={28} className="shrink-0" />
-                    <span className="min-w-0 flex-1 text-pretty">{def.consult.label}</span>
-                  </Button>
-                )}
 
                 {pending?.needs ? (
                   <TargetPicker
@@ -92,36 +76,7 @@ export function OpportunitySheet() {
                     }}
                   />
                 ) : (
-                  <ul className="flex flex-col gap-2">
-                    {def.options
-                      .filter((o) => !o.available || o.available(state))
-                      .map((o) => {
-                        const preview = previewFor(def.id, o.id, state)
-                        return (
-                          <li key={o.id}>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                o.needs
-                                  ? setPendingKey(`${op.id}:${o.id}`)
-                                  : dispatch({ type: 'CHOOSE', optionId: o.id })
-                              }
-                              className="bg-card hover:border-primary/60 focus-visible:ring-ring flex min-h-14 w-full flex-col gap-1.5 rounded-xl border p-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
-                            >
-                              <span className="flex items-center gap-3 text-base leading-snug text-pretty">
-                                {o.voteOption && <GameIcon name="pergaminho" size={32} />}
-                                {o.label}
-                              </span>
-                              {preview && (
-                                <span className="text-muted-foreground border-border border-t pt-1.5 text-sm leading-snug text-pretty">
-                                  {preview}
-                                </span>
-                              )}
-                            </button>
-                          </li>
-                        )
-                      })}
-                  </ul>
+                  <EpisodeOptions targets={setPendingKey} />
                 )}
               </>
             )}
@@ -131,7 +86,7 @@ export function OpportunitySheet() {
                 <p className="font-heading text-lg font-semibold">{op.vote.question}</p>
                 {!op.vote.winner ? (
                   <>
-                    <p className="text-muted-foreground text-sm leading-snug text-pretty">{voteRule(def, state)}</p>
+                    <p className="text-muted-foreground text-sm leading-snug text-pretty">{voteRule(def, state)}{state.mode === 'grupo' && ' A tripulação vê o resultado coletivo. O professor pode consultar os votos individuais.'}</p>
                     {state.mode === 'grupo' && state.captain && op.vote.ballots && state.captain in op.vote.ballots ? (
                       <p className="bg-secondary rounded-xl p-3 text-sm" role="status">
                         Seu voto foi registrado. O jogo espera as outras pessoas votarem.
@@ -156,7 +111,7 @@ export function OpportunitySheet() {
                 ) : (
                   <>
                     <ul className="flex flex-col gap-2">
-                      {op.vote.lines.map((l) => (
+                      {state.mode !== 'grupo' && op.vote.lines.map((l) => (
                         <li key={l.who} className="bg-card flex items-center gap-3 rounded-xl border p-2.5">
                           <Avatar id={l.who} size="sm" />
                           <span className="flex min-w-0 flex-col text-sm">

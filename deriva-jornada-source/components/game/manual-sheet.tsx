@@ -9,16 +9,16 @@ const ITEMS = [
   'Há mais tarefas do que pessoas: a cada hora, algumas ficam sem ninguém. Abrigo dá repouso melhor, e a fogueira reduz a fome pela metade.',
   'Antes de zarpar, cada pessoa pede o que quer levar. O limite do barco é 30 e a carga final é sua.',
   'No mar, você decide em cada cena, e pode consultar a tripulação antes. A segunda ilha é sorteada, e algumas não deixam ninguém repousar sem abrigo.',
-  'Tudo fica no diário. Depois do desfecho, o diário e a Bússola mostram o seu jeito de decidir.',
+  'Depois do desfecho, reveja os fatos no Diário. A reflexão é pessoal e opcional. A Bússola traz interpretações das decisões.',
 ]
 
 const ITEMS_SALA = [
   'A tripulação do DERIVA está à deriva e você é uma pessoa dela. Em geral, quem não comanda cuida de uma função: remo, navegação, casco ou provisões.',
   'Seu celular destaca o painel da sua função. Conversem para saber o resto.',
   'O capitão dá as ordens e elas valem na hora. Quem comanda e quem ocupa a função mexem nos mesmos controles: vale a última escolha. Quem recebe uma ordem e discorda registra uma objeção com um toque, e ela fica no diário.',
-  'Nas votações, cada pessoa tem um voto. A regra de empate aparece antes. Qualquer pessoa, menos quem comanda, pode abrir uma votação para trocar o capitão. As consultas e as falas das cenas são vozes do jogo, não o que a pessoa pensa. Se o barco tem menos de 5 pessoas, as vozes sem pessoa votam pela simulação.',
+  'Nas votações, cada pessoa tem um voto. A regra de empate aparece antes. A tripulação vê o resultado coletivo. O professor pode consultar os votos individuais. Qualquer pessoa, menos quem comanda, pode abrir uma votação para trocar o capitão. As consultas e as falas das cenas são vozes do jogo, não o que a pessoa pensa. Se o barco tem menos de 5 pessoas, as vozes sem pessoa votam pela simulação.',
   'Antes de zarpar, cada pessoa com função pede a própria água, comida e madeira. O barco aguenta 30 de carga, e quem comanda fecha a carga final.',
-  'Não há placar e não há vencedor. No fim, o diário e a Bússola mostram como você e o grupo decidiram.',
+  'No fim, o Diário e a Bússola tratam das decisões do barco. A reflexão pessoal é opcional. Só o comando pode enviar uma síntese combinada com o grupo.',
 ]
 
 export function ManualSheet({

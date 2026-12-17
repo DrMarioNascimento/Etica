@@ -84,10 +84,10 @@ export function graficoCertoDesfecho(pontos, sel, interativo = true) {
     const cima = p.certoDesfecho >= 0;
     return barra3d(x(i) - larg / 2, cima ? meio - h : meio, larg, h, cima, cima ? COR_CERTO : COR_DESFECHO);
   }).join('');
-  return `<svg class="grafico" viewBox="0 0 ${L.w} ${H}" role="img" aria-label="Busca do certo e busca do desfecho em cada decisão">
+  return `<svg class="grafico" viewBox="0 0 ${L.w} ${H}" role="img" aria-label="Peso relativo de deveres e consequências em cada decisão">
     <line x1="${L.esq - 12}" x2="${L.w - 4}" y1="${meio}" y2="${meio}" stroke="#b3a37f" stroke-width="1"/>
-    <text class="rot-serie" x="2" y="14">o certo</text>
-    <text class="rot-serie" x="2" y="${meio + alt + 6}">o desfecho</text>
+    <text class="rot-serie" x="2" y="14">dever</text>
+    <text class="rot-serie" x="2" y="${meio + alt + 6}">efeito</text>
     ${barras}${numeros(pontos, x, H - 6, sel)}${interativo ? alvosDe(pontos, x, H, false) : ''}</svg>`;
 }
 

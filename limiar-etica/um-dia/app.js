@@ -1,15 +1,15 @@
 // Limiar Ético · Um dia — interface.
-import { SINTESE, MOTIVOS, VERSAO, CONDICOES, BASE_ESTRESSE, NOME_NIVEL } from './dados.js?v=2.10';
-import { DIAS, ORDEM_DIAS } from './dias.js?v=2.10';
-import { GLOSSARIO } from './glossario.js?v=2.10';
-import { gerarRetorno } from './retorno.js?v=2.10';
-import { mapaDoDia } from './programa.js?v=2.10';
-import { MANUAL } from './manual.js?v=2.10';
-import { abrirSalvar, blocosDe } from './salvar.js?v=2.10';
-import { novoEstado, sortearNiveis, cenaAtual, totalCenas, janelaInfo, decidir, terminou, resumo } from './motor.js?v=2.10';
+import { SINTESE, MOTIVOS, VERSAO, CONDICOES, BASE_ESTRESSE, NOME_NIVEL } from './dados.js?v=2.11';
+import { DIAS, ORDEM_DIAS } from './dias.js?v=2.11';
+import { GLOSSARIO } from './glossario.js?v=2.11';
+import { gerarRetorno } from './retorno.js?v=2.11';
+import { mapaDoDia } from './programa.js?v=2.11';
+import { MANUAL } from './manual.js?v=2.11';
+import { abrirSalvar, blocosDe } from './salvar.js?v=2.11';
+import { novoEstado, sortearNiveis, cenaAtual, totalCenas, janelaInfo, decidir, terminou, resumo } from './motor.js?v=2.11';
 
-import { registrosDoBalanco, consultaDoBalanco, indicadoresDaSessao } from './balanco.js?v=2.10';
-import { EXIGENCIAS, prepararRodadas, cruzarRodadas } from './retomadas.js?v=2.10';
+import { registrosDoBalanco, consultaDoBalanco, indicadoresDaSessao, teveOportunidade } from './balanco.js?v=2.11b';
+import { EXIGENCIAS, prepararRodadas, cruzarRodadas } from './retomadas.js?v=2.11b';
 
 const app = document.querySelector('#app');
 const topo = document.querySelector('#topo');
@@ -84,7 +84,7 @@ function telaAbertura() {
         ${arcoCapa()}
         <h1>${esc(D().ABERTURA.titulo)}</h1>
         ${D().ABERTURA.texto.map(p => `<p>${esc(p)}</p>`).join('')}
-        <p>Ao final, você poderá reconhecer padrões nas suas escolhas, comparar sua justificativa com as leituras do percurso e aplicar um conceito em outra situação. Se alguma situação pesar para você, pode só observar ou conversar com quem conduz a atividade. Reserve cerca de 30 minutos para a atividade. As respostas ficam nesta página. Você pode escolher se quer recuperá-las após recarregar a mesma aba.</p>
+        <p>Ao final, você poderá reconhecer padrões nas suas escolhas, comparar sua justificativa com as leituras do percurso e aplicar um conceito em outra situação. Se alguma situação pesar para você, pode só observar ou conversar com quem conduz a atividade. Reserve cerca de 30 minutos para a atividade. Se quiser, retome a partida nesta aba após recarregar. Ao recarregar, suas anotações pessoais são apagadas.</p>
         <label class="retomar-opcao"><input type="checkbox" id="retomar-nesta-aba"> Permitir retomar este dia nesta aba</label>
         <div class="acoes"><button class="btn principal" data-acao="comecar">Começar o dia</button><button class="btn secundario" data-acao="escolher-dia">Escolher outro dia</button></div>
       </section>
@@ -133,13 +133,16 @@ function bilheteConsulta(texto) {
   return `<div class="info nova" id="zona-info" tabindex="-1"><p>${esc(texto)}</p></div>`;
 }
 
-function botaoConsulta(acao, tempo) {
-  const contado = Number.isFinite(tempo);
-  return `<button type="button" id="zona-info" class="btn entra${contado ? ' com-tempo' : ''}" ${contado ? `style="--janela:${tempo}s"` : ''} data-acao="${acao}">Consultar informação adicional</button>`;
+function botaoConsulta(acao) {
+  return `<button type="button" id="zona-info" class="btn entra" data-acao="${acao}">Consultar informação adicional</button>`;
 }
 
-function opcoesComConsulta(botoes, consulta) {
-  if (consulta) botoes.splice(Math.min(3, botoes.length - 1), 0, consulta);
+function posicaoDaConsulta(n) {
+  return Math.floor(Math.random() * (n + 1));
+}
+
+function opcoesComConsulta(botoes, consulta, posicao) {
+  if (consulta) botoes.splice(posicao, 0, consulta);
   return botoes.join('');
 }
 
@@ -152,22 +155,86 @@ function mostrarBilhete(texto) {
   bilhete.scrollIntoView({ block: 'nearest' });
 }
 
+function desligarConsulta() {
+  clearTimeout(visao?.relogio);
+  clearInterval(visao?.contagem);
+  visao?.limpar?.();
+}
+
+function esgotarConsulta() {
+  desligarConsulta();
+  const zona = app.querySelector('[data-acao="info"]');
+  if (!zona) return;
+  zona.disabled = true;
+  zona.removeAttribute('aria-description');
+  zona.classList.remove('com-tempo');
+  zona.textContent = 'O prazo de consulta terminou';
+  zona.setAttribute('role', 'status');
+}
+
+// A primeira apresentação visível inicia o prazo. O instante absoluto sobrevive
+// à rotação, ao retorno à aba e ao recarregamento com retomada autorizada.
+function observarConsulta(prevista, casoRetomada = null) {
+  const v = visao;
+  const alvo = app.querySelector(casoRetomada ? '[data-acao="consultar-retomada"]' : '[data-acao="info"]');
+  if (!alvo) return;
+  function verificar() {
+    if (visao !== v || !alvo.isConnected || v.abriuInfo) return;
+    if (!v.exibida) {
+      const caixa = alvo.getBoundingClientRect();
+      const y = Math.max(caixa.top, topo.getBoundingClientRect().bottom, 0);
+      if (document.hidden || manualAberto || Math.min(caixa.bottom, innerHeight) - y < Math.min(43, caixa.height - 1)) return;
+      v.exibida = true;
+      if (Number.isFinite(prevista)) v.fimConsulta = Date.now() + prevista * 1000;
+      if (casoRetomada) casoRetomada.exibida = true;
+      gravarPartida(casoRetomada ? 'retomada' : 'cena');
+    }
+    desligarConsulta();
+    if (v.fimConsulta == null) return;
+    const restante = v.fimConsulta - Date.now();
+    if (restante <= 0) return esgotarConsulta();
+    alvo.style.setProperty('--janela', restante + 'ms');
+    alvo.classList.add('com-tempo');
+    const tempo = document.createElement('span');
+    tempo.className = 'segundos-consulta';
+    tempo.setAttribute('aria-hidden', 'true');
+    alvo.append(tempo);
+    const atualizar = () => {
+      const segundos = Math.max(0, Math.ceil((v.fimConsulta - Date.now()) / 1000));
+      if (!segundos) return esgotarConsulta();
+      tempo.textContent = ' · ' + segundos + ' s';
+      alvo.setAttribute('aria-description', 'Tempo para consultar a informação em segundos, ' + segundos);
+    };
+    v.contagem = setInterval(atualizar, 1000);
+    atualizar();
+    v.relogio = setTimeout(() => { if (v === visao) esgotarConsulta(); }, restante);
+  }
+  const eventos = ['resize', 'scroll', 'visibilitychange', 'animationend'];
+  for (const evento of eventos) window.addEventListener(evento, verificar, true);
+  v.limpar = () => {
+    for (const evento of eventos) window.removeEventListener(evento, verificar, true);
+  };
+  v.verificar = verificar;
+  verificar();
+  requestAnimationFrame(() => { if (visao === v && !v.exibida) verificar(); });
+}
+
 function telaCena(retomada = null) {
+  desligarConsulta();
   const cena = cenaAtual(est);
   const prevista = janelaInfo(est, cena);
   const inicio = retomada?.inicio ?? Date.now();
-  const janela = Number.isFinite(prevista) ? Math.max(0, prevista - (Date.now() - inicio) / 1000) : prevista;
-  visao = { cena, ordem: retomada?.ordem ?? embaralhar(cena.opcoes.length), inicio, abriuInfo: !!retomada?.abriuInfo, teveOportunidade: prevista > 0, relogio: null };
+  const legado = retomada && !Object.hasOwn(retomada, 'exibida');
+  visao = {
+    cena, ordem: retomada?.ordem ?? embaralhar(cena.opcoes.length), inicio,
+    posicao: retomada?.posicao ?? (legado ? Math.min(3, cena.opcoes.length - 1) : posicaoDaConsulta(cena.opcoes.length)),
+    abriuInfo: !!retomada?.abriuInfo, exibida: !!(retomada?.exibida || (legado && prevista > 0)),
+    fimConsulta: retomada?.fimConsulta ?? (legado && Number.isFinite(prevista) ? inicio + prevista * 1000 : null)
+  };
   ceu(faseDe(cena.hora));
   barraDoDia(cena);
-  const contado = cena.info && !visao.abriuInfo && Number.isFinite(janela) && janela > 0;
-  const consulta = cena.info
-    ? (visao.abriuInfo
-        ? bilheteConsulta(cena.info.texto)
-        : janela > 0
-        ? botaoConsulta('info', janela)
-        : `<p class="sem-tempo" id="zona-info">Não há tempo para conferir mais nada agora.</p>`)
-    : '';
+  const consulta = !cena.info ? '' : visao.abriuInfo ? bilheteConsulta(cena.info.texto)
+    : prevista > 0 ? botaoConsulta('info') : '<p class="sem-tempo" id="zona-info">Não há tempo para conferir mais nada agora.</p>';
   app.innerHTML = `
     <div class="cena-grade">
       <section class="cartao pagina entra">
@@ -178,36 +245,34 @@ function telaCena(retomada = null) {
       <section class="lado" aria-label="O que você faz?">
         <p class="etiqueta entra" style="--n:1">O que você faz?</p>
         <div class="opcoes opcoes-cena">
-          ${opcoesComConsulta(visao.ordem.map((i, k) => `<button class="btn entra" style="--n:${k + 2}" data-acao="escolher" data-i="${i}">${esc(cena.opcoes[i].t)}</button>`), consulta)}
+          ${opcoesComConsulta(visao.ordem.map(i => `<button class="btn entra" data-acao="escolher" data-i="${i}">${esc(cena.opcoes[i].t)}</button>`), consulta, visao.posicao)}
         </div>
       </section>
     </div>`;
-  if (contado) {
-    visao.relogio = setTimeout(() => {
-      const zona = document.querySelector('#zona-info');
-      if (zona && !visao.abriuInfo) {
-        zona.outerHTML = `<p class="sem-tempo" id="zona-info">Não há mais tempo para conferir isso agora.</p>`;
-      }
-    }, janela * 1000);
-  }
   gravarPartida('cena');
   foco();
+  observarConsulta(prevista);
 }
 
 function abrirInfo() {
-  visao.abriuInfo = true;
-  clearTimeout(visao.relogio);
+  if (visao.fimConsulta != null && Date.now() >= visao.fimConsulta) return esgotarConsulta();
+  visao.abriuInfo = visao.exibida = true;
+  desligarConsulta();
   mostrarBilhete(visao.cena.info.texto);
   gravarPartida('cena');
 }
 
 function escolher(i) {
-  clearTimeout(visao.relogio);
+  if (!visao.exibida) visao.verificar?.();
+  desligarConsulta();
+  const expirada = visao.fimConsulta != null && Date.now() >= visao.fimConsulta;
   decidir(est, i, {
-    tempoMs: Date.now() - visao.inicio,
+    tempoMs: Math.max(0, Date.now() - visao.inicio),
     abriuInfo: visao.abriuInfo,
-    infoDisponivel: visao.teveOportunidade
+    infoDisponivel: visao.exibida,
+    consulta: expirada ? 'expirada' : visao.exibida ? 'disponivel' : 'fora'
   });
+  visao = null;
   telaDesfecho();
 }
 
@@ -228,12 +293,20 @@ function telaDesfecho() {
   foco();
 }
 
-import { graficoLinhas, graficoCertoDesfecho, graficoMargem, graficoEscala, graficoRadar, COR, NOME, COR_CERTO, COR_DESFECHO } from './graficos.js?v=2.10';
+import { graficoLinhas, graficoCertoDesfecho, graficoMargem, graficoEscala, graficoRadar, COR, NOME, COR_CERTO, COR_DESFECHO } from './graficos.js?v=2.11';
 
 /* ---------- Revelação ---------- */
+function estadoConsulta(p) {
+  if (p.abriuInfo) return 'Informação consultada';
+  if (p.consulta === 'expirada') return 'Prazo encerrado sem consulta';
+  if (p.consulta === 'fora') return 'Consulta fora da área visível';
+  if (p.consulta === 'indisponivel') return 'Sem tempo para consultar na história';
+  return p.tinhaInfo ? 'Consulta visível, não aberta' : '';
+}
+
 function sinaisDe(p) {
   const s = [];
-  if (p.tinhaInfo) s.push(p.abriuInfo ? 'Conferiu a informação antes de decidir' : 'Decidiu sem conferir a informação');
+  if (estadoConsulta(p)) s.push(estadoConsulta(p));
   if (p.tempoS != null) s.push(`Intervalo até escolher: ${p.tempoS} s`);
   return s.map(t => `<span class="sinal">${esc(t)}</span>`).join('');
 }
@@ -246,8 +319,8 @@ function condicoesDe(p) {
 function blocoPressao(r) {
   const total = r.pontos.length;
   return `<div class="bloco-grafico pressao">
-        <h3>O que pressionava o seu dia</h3>
-        <p class="sub">Condições que a história colocou em cada momento. Descrevem a situação, não você.</p>
+        <h3>Condições que apareceram no dia</h3>
+        <p class="sub">O roteiro também envolve provas incompletas, relações de poder e compromissos que podem competir entre si. As condições abaixo descrevem as cenas. Elas podem coincidir.</p>
         <ul class="limpa">${r.contextos.map(c => `<li><strong>${esc(c.nome)}</strong> · ${c.cenas.length} de ${total} momentos<br><span class="suave pequeno">${esc(c.texto)}</span>
           <span class="barra-pressao" aria-hidden="true"><i style="width:${Math.round(100 * c.cenas.length / total)}%"></i></span></li>`).join('')}</ul>
       </div>`;
@@ -258,7 +331,8 @@ function cartaoDetalhe(p, E) {
       <p class="rotulo">Decisão ${p.n} · ${esc(p.hora)}</p>
       <h3>${esc(p.titulo)}</h3>
       <p class="escolhido">${esc(p.escolha)}</p>
-      ${p.caracteristica ? `<p class="car">Uma leitura possível: ${esc(p.caracteristica)}</p>` : ''}
+      <p>${esc(p.desfecho)}</p>
+      <p class="suave pequeno">${EIXOS_CURVAS.map(k => NOME[k] + ' ' + pesoEmTexto(p[k])).join(' · ')}</p>
       <div class="sinais">${sinaisDe(p)}${condicoesDe(p)}</div>
     </section>`;
 }
@@ -287,13 +361,14 @@ function barraRegistro(rotulo, valor, maximo, texto) {
 }
 function comparacaoRetomadas(dados) {
   if (!dados.pares) return '';
+  const total = dados.paresConsulta;
   return `<section class="cartao" aria-labelledby="comparacao-retomadas">
     <h2 id="comparacao-retomadas">Consulta antes e depois do dia</h2>
-    <p>Informações abertas em ${dados.pares} pares de situações com o mesmo tema e nível de exigência. Cada barra vai de 0 a ${dados.pares} consultas.</p>
+    ${total ? `<p>O botão de consulta apareceu nas duas situações de ${total} dos ${dados.pares} pares. As barras mostram quantas vezes você abriu a informação nesses pares.</p>
     <ul class="limpa registros-barras">
-      ${barraRegistro('Antes', dados.antes, dados.pares, `${dados.antes} de ${dados.pares}`)}
-      ${barraRegistro('Depois', dados.depois, dados.pares, `${dados.depois} de ${dados.pares}`)}
-    </ul>
+      ${barraRegistro('Antes', dados.antes, total, `${dados.antes} de ${total}`)}
+      ${barraRegistro('Depois', dados.depois, total, `${dados.depois} de ${total}`)}
+    </ul>` : '<p>Faltam pares com o botão de consulta visível nas duas situações para comparar as consultas.</p>'}
     <p>Você repetiu a estratégia em ${dados.repetidas} de ${dados.pares} pares. As duas situações de cada par são diferentes. Compare o contexto e a informação que você abriu antes de decidir.</p>
   </section>`;
 }
@@ -311,31 +386,17 @@ function camposReflexao(numero) {
   const r = rev.reflexoes?.[numero] || {};
   return `<fieldset class="campo-reflexao"><legend>Antes de ver o desfecho, quão seguro você estava da sua escolha?</legend>
     <div class="opcoes-seguranca">${SEGURANCA_DA_ESCOLHA.map((label, i) =>
-      `<label><input type="radio" name="seguranca-escolha" value="${i + 1}"${r.seguranca === i + 1 ? ' checked' : ''}> ${label}</label>`).join('')}
+      `<label><input type="radio" autocomplete="off" name="seguranca-escolha" value="${i + 1}"${r.seguranca === i + 1 ? ' checked' : ''}> ${label}</label>`).join('')}
     </div>
     <button class="btn secundario pequeno-btn" type="button" data-acao="limpar-seguranca"${r.seguranca ? '' : ' disabled'}>Limpar resposta</button>
   </fieldset>
   <label for="informacao-reflexao">Que informação poderia mudar sua decisão?</label>
-  <textarea id="informacao-reflexao" rows="3" maxlength="1500">${esc(r.informacao || '')}</textarea>`;
+  <textarea autocomplete="off" id="informacao-reflexao" rows="3" maxlength="1500">${esc(r.informacao || '')}</textarea>`;
 }
 function reflexaoDaEscolha(pontos, exportar) {
-  if (exportar) {
-    const respondidas = pontos.filter(p => {
-      const r = rev.reflexoes?.[p.n];
-      return r?.seguranca || r?.informacao?.trim();
-    });
-    if (!respondidas.length) return '';
-    return `<section class="cartao"><h2>Reflexão sobre as escolhas</h2>
-      ${respondidas.map(p => {
-        const r = rev.reflexoes[p.n];
-        return `<h3>${esc(p.hora)} · ${esc(p.titulo)}</h3>
-          ${r.seguranca ? `<p>Segurança lembrada antes do desfecho: ${SEGURANCA_DA_ESCOLHA[r.seguranca - 1]}.</p>` : ''}
-          ${r.informacao?.trim() ? `<p><strong>Informação que poderia mudar a decisão:</strong> ${esc(r.informacao.trim())}</p>` : ''}`;
-      }).join('')}
-    </section>`;
-  }
-  return `<section class="cartao"><h2>Segurança na escolha</h2>
-    <p class="sub">Reflexão opcional sobre o que você lembra de sentir naquele momento.</p>
+  if (exportar) return '';
+  return `<section class="cartao" data-pessoal><h2>Segurança na escolha</h2>
+    <p class="sub">Se quiser, reveja em particular como se sentia. Anotações e marcações desaparecem ao recarregar e ficam fora da exportação.</p>
     <label for="escolha-reflexao">Qual decisão você quer rever?</label>
     <select id="escolha-reflexao">
       <option value="">Escolha uma decisão</option>
@@ -349,7 +410,6 @@ function guardarReflexao(campos) {
   if (!numero) return;
   rev.reflexoes ??= {};
   rev.reflexoes[numero] = { ...rev.reflexoes[numero], ...campos };
-  gravarPartida('revelacao');
 }
 function abaBalanco(E, exportar = false) {
   const r = rev.dados, registros = registrosDoBalanco(r.pontos);
@@ -357,11 +417,28 @@ function abaBalanco(E, exportar = false) {
   const ultimo = r.pontos.at(-1), total = r.pontos.length;
   if (!ultimo) return '<section class="cartao estreita"><h2>Sem decisões registradas</h2><p>Este resultado não contém registros suficientes para montar o balanço.</p></section>';
   const totalRetomadas = retomadas?.registros?.flat().length || 0;
-  const pergunta = 'Escolha uma decisão registrada. O que você pretendia, o que podia prever naquele momento e como justificaria a ação diante de quem foi afetado? Cite uma evidência da sessão.';
+  const pergunta = 'Se quiser, escolha um episódio. Que fato apoiava sua decisão? Que interpretação você fez e quem poderia enxergar a situação de outro modo?';
   return `<div class="estreita">
+    <section class="cartao pessoal ${E}">
+      <p class="rotulo">Reflexão pessoal · opcional</p>
+      <h2>O que pesou para você?</h2>
+      <p>Mesmo em sala, estas perguntas são só para você. Pode pensar em silêncio, sem escrever nem compartilhar com a turma.</p>
+      <p>Escolha uma decisão do dia. O que você queria fazer de início? Que informação ou prova faltava? Havia algum compromisso difícil de conciliar?</p>
+      <details class="conceito">
+        <summary>Outras perguntas para mim</summary>
+        <ul>
+          <li>Quando o que senti me ajudou a perceber o que alguém precisava?</li>
+          <li>Onde a busca por eficiência pode ter me feito ouvir menos?</li>
+          <li>O que fiz depressa por experiência? E por impulso?</li>
+          <li>Se estivesse no lugar da outra pessoa, o que mudaria?</li>
+          <li>Que valor que costumo defender apareceu na minha conduta? E qual ficou em segundo plano?</li>
+        </ul>
+      </details>
+      <div class="acoes">${botaoAba('decisoes', 'Revisitar uma decisão')}</div>
+    </section>
     <section class="cartao ${E}" aria-labelledby="resultado-dia">
       <h2 id="resultado-dia">Dia concluído</h2>
-      <p><strong>Objetivo.</strong> Tomar decisões ao longo do dia e refletir sobre os conflitos éticos envolvidos.</p>
+  
       <p><strong>Resultado.</strong> ${total} decisões registradas na história${totalRetomadas ? ` e ${totalRetomadas} nas retomadas` : ''}. Última decisão da história: ${esc(ultimo.hora)} · ${esc(ultimo.titulo)}.</p>
       ${r.metas ? `<ul class="limpa">${[r.metas.evento, r.metas.trabalho, r.metas.familia].filter(Boolean).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`
         : `<p>${esc(D().FECHAMENTO)}</p>`}
@@ -374,29 +451,29 @@ function abaBalanco(E, exportar = false) {
         <h3>${esc(p.hora)} · ${esc(p.titulo)}</h3>
         <dl><dt>O que você fez</dt><dd>${esc(p.escolha)}</dd>
         <dt>O que aconteceu na história</dt><dd>${esc(p.desfecho)}</dd>
-        ${p.tinhaInfo ? `<dt>Informação adicional</dt><dd>${p.abriuInfo ? 'Consultada antes de decidir.' : 'Disponível, ficou sem consulta.'}</dd>` : ''}
-        ${p.caracteristica ? `<dt>Uma leitura possível</dt><dd>${esc(p.caracteristica)}</dd>` : ''}</dl>
+        ${estadoConsulta(p) ? `<dt>Informação adicional</dt><dd>${estadoConsulta(p)}</dd>` : ''}
+        </dl>
       </li>`).join('')}</ol>
     </section>
     ${comparacaoRetomadas(dados)}
     ${reflexaoDaEscolha(r.pontos, exportar)}
     <section class="cartao ${E}"><details class="conceito"><summary>Como os registros são contados</summary>
       <dl><dt>Decisões</dt><dd>Uma por cena concluída, em ordem de ocorrência. As retomadas são contadas à parte.</dd>
-      <dt>Consulta</dt><dd>Uma abertura por cena em que a informação estava disponível. Cenas sem informação disponível ficam fora do denominador.</dd>
+      <dt>Consulta</dt><dd>Conta uma vez cada oportunidade em que o controle apareceu na área visível. O registro indica se o botão apareceu, sem presumir que você o leu.</dd>
       <dt>Intervalo até escolher</dt><dd>Segundos entre abrir a cena e confirmar a escolha. A mediana usa só as cenas com tempo registrado. O intervalo inclui pausas, por isso descreve o uso da atividade.</dd>
-      ${dados.pares ? '<dt>Retomadas comparáveis</dt><dd>Entram somente os pares com registros antes e depois, no mesmo tema e nível de exigência. O par conta como estratégia repetida quando a alternativa equivalente é escolhida nos dois casos.</dd>' : ''}
+      ${dados.pares ? '<dt>Retomadas comparáveis</dt><dd>Comparamos as ações em pares com o mesmo tema e nível de exigência. A estratégia se repete quando você escolhe ações equivalentes. Para comparar consultas, o botão precisa ter aparecido nas duas situações do par.</dd>' : ''}
       <dt>Privacidade</dt><dd>Os registros são da sessão individual. Você decide se quer salvar uma cópia.</dd></dl>
     </details></section>
     <section class="cartao ${E}">
-      <h2>Para refletir</h2>
+      <h2>Para refletir em particular</h2>
       <p>${pergunta}</p>
       <details class="conceito"><summary>Entre o impulso e a escolha</summary>
         <dl>
           <dt>O que você percebia?</dt><dd>Recupere o que sabia naquele momento. Considere o tempo, as regras e as possibilidades de ação que você via.</dd>
-          <dt>O que você pretendia e por quê?</dt><dd>O objetivo da ação é a intenção. A razão que levou você a buscá-lo é o motivo.</dd>
-          <dt>O que você fez e o que aconteceu?</dt><dd>Compare a ação registrada com o efeito mostrado na história. Pense quais efeitos poderiam ser previstos antes da decisão.</dd>
+          <dt>O que você pretendia e por quê?</dt><dd>A intenção é o objetivo. O motivo é o que levou você a buscá-lo. Pessoas com a mesma intenção podem agir por razões diferentes.</dd>
+          <dt>O que você fez e o que aconteceu?</dt><dd>Compare a conduta com o efeito real da história. Que efeito já era previsível? Prever um dano é diferente de desejá-lo. Que meios havia para reduzi-lo?</dd>
         </dl>
-        <p>Ao aplicar a reflexão a outro caso, escolha uma informação que você verificaria antes de agir.</p>
+        <p>Havia um dever de intervir? Você tinha informação, autoridade e meios? Se encaminhou o caso, como poderia acompanhar o resultado?</p>
         <p class="suave pequeno">Adaptado do material didático <cite>Entre o impulso e a escolha</cite>, do Prof. Dr. Mário César Nascimento.</p>
       </details>
       <div class="acoes">${botaoAba('decisoes', 'Rever decisões')}${botaoAba('aplicar', 'Aplicar a outro caso', 'principal')}${totalRetomadas ? botaoAba('sintese', 'Comparar retomadas') : ''}</div>
@@ -405,7 +482,7 @@ function abaBalanco(E, exportar = false) {
     </section>
   </div>`;
 }
-function abaCurvas(E) {
+function abaCurvas(E, exportar = false) {
   const r = rev.dados, sel = rev.sel;
   const dados = indicadoresDaSessao(r.pontos);
   if (!r.pontos.length) return '<p class="cartao estreita">Sem pontos para exibir.</p>';
@@ -414,29 +491,29 @@ function abaCurvas(E) {
       <h2>Intervalo até cada decisão</h2>
       ${graficoTempo(r.pontos, dados)}
     </section>
-    <details id="pesos-alternativas" class="cartao ${E}"><summary>Explorar os pesos das alternativas</summary>
-    <p class="sub">Estas curvas vêm da autoria do percurso. Os valores descrevem as alternativas em cada cena.</p>
+    ${exportar ? '' : `<details id="pesos-alternativas" class="cartao ${E}"><summary>Explorar os pesos das alternativas</summary>`}
     <div class="revela-topo">
       <section class="cartao painel ${E}" style="--n:1">
         <div class="bloco-grafico">
           <h3>Razão, emoção e impulso</h3>
-          <p class="sub">Peso de 0 a 100% por decisão, em ordem de ocorrência. Selecione um ponto para rever a cena.</p>
+          <p class="sub">O roteiro atribui a cada opção três pesos que somam 100%. Impulso se refere à reação inicial, emoção ao que nos afeta e razão à avaliação das possibilidades. Esses aspectos podem coexistir. Só você sabe o que sentiu e levou em conta.</p>
+          <p class="sub">Peso de 0 a 100% por decisão, em ordem de ocorrência.${exportar ? '' : ' Selecione um ponto para rever a cena.'}</p>
           <div class="legenda">${['razao', 'emocao', 'impulso'].map(s => `<span><i style="background:${COR[s]}"></i>${NOME[s]}</span>`).join('')}</div>
           ${graficoLinhas(r.pontos, sel)}
         </div>
       </section>
-      ${cartaoDetalhe(r.pontos[sel], E)}
+      ${exportar ? '' : cartaoDetalhe(r.pontos[sel], E)}
     </div>
     <section class="cartao painel ${E}" style="--n:3">
       <div class="duas">
         <div class="bloco-grafico">
-          <h3>O certo ou o desfecho</h3>
+          <h3>Dever ou consequência</h3>
           <p class="sub">Acima, aproximação com dever ou princípio. Abaixo, com a consideração das consequências.</p>
           ${graficoCertoDesfecho(r.pontos, sel)}
         </div>
         <div class="bloco-grafico">
           <h3>Margem de escolha</h3>
-          <p class="sub">Quanto cada momento deixava você escolher. Barra baixa: pouca liberdade real.</p>
+          <p class="sub">Uma barra baixa indica que o roteiro previa poucas opções de ação naquele momento. Que possibilidades você enxergou?</p>
           ${graficoMargem(r.pontos, sel)}
         </div>
       </div>
@@ -448,37 +525,47 @@ function abaCurvas(E) {
       </div>
       ${blocoPressao(r)}
     </section>
-    <section class="cartao ${E}">${valoresDasCurvas(r.pontos)}</section>
-    </details>`;
+    <section class="cartao ${E}">${exportar ? '<h3>Pesos das alternativas por decisão</h3>' : ''}${valoresDasCurvas(r.pontos)}</section>
+    ${exportar ? '' : '</details>'}`;
 }
 
-function abaDecisoes(E) {
-  const r = rev.dados;
-  return `<div class="estreita"><section class="cartao ${E}" style="--n:1">
-      ${r.pontos.map((p, i) => {
-        const minha = contestacoes[i];
-        return `<article class="decisao">
-          <p class="rotulo">Decisão ${p.n} · ${esc(p.hora)}</p>
-          <h3>${esc(p.titulo)}</h3>
-          <p class="escolhido">${esc(p.escolha)}</p>
-          ${p.caracteristica ? `<p>Uma leitura possível: ${esc(p.caracteristica)}</p>` : ''}
-          <div class="sinais">${sinaisDe(p)}${condicoesDe(p)}</div>
+function abaDecisoes(E, exportar = false) {
+  return `<div class="estreita"><section class="cartao ${E}">
+    <h2>Meu dia, cena por cena</h2>
+    <p class="sub">Reflexão pessoal e opcional. Pense livremente no que motivou a ação. Você pode passar direto à leitura do roteiro. Nenhum motivo marcado aqui vai para o relatório ou para a turma.</p>
+    ${rev.dados.pontos.map((p, i) => {
+      const minha = contestacoes[i];
+      return `<article class="decisao">
+        <p class="rotulo">Decisão ${p.n} · ${esc(p.hora)}</p>
+        <h3>${esc(p.titulo)}</h3>
+        ${p.situacao ? `<p>${esc(p.situacao)}</p>` : ''}
+        ${p.informacao ? `<p class="info">${esc(p.informacao)}</p>` : ''}
+        <p class="escolhido">${esc(p.escolha)}</p>
+        <p>O que pesou para você? Qual era a sua intenção e o que você conseguia prever antes de agir?</p>
+        ${exportar ? '' : rev.abertas[i]
+          ? `<div data-pessoal class="chips" role="group" aria-label="Motivo, se quiser marcar">${MOTIVOS.map((m, k) => `<button class="chip" data-acao="motivo" data-i="${i}" data-k="${k}" aria-pressed="${minha === k}">${esc(m)}</button>`).join('')}</div><p class="suave pequeno" data-pessoal>Toque de novo para retirar a marcação.</p>`
+          : `<div class="acoes"><button class="btn secundario" data-acao="contestar" data-i="${i}">Marcar um motivo só para mim</button></div>`}
+        <details class="conceito">
+          <summary>Rever o desfecho e explorar a teoria</summary>
           <p class="desfecho">${esc(p.desfecho)}</p>
-          <div class="conceito"><strong>${esc(p.conceito.titulo)}</strong><p>${esc(p.conceito.texto)}</p></div>
-          ${rev.abertas[i]
-            ? `<div class="chips" role="group" aria-label="Qual foi o seu motivo?">${MOTIVOS.map((m, k) => `<button class="chip" data-acao="motivo" data-i="${i}" data-k="${k}" aria-pressed="${minha === k}">${esc(m)}</button>`).join('')}</div>`
-            : `<div class="acoes"><button class="btn secundario" data-acao="contestar" data-i="${i}">Registrar o que pesou</button></div>`}
-          ${minha != null ? `<p class="sua-leitura">Sua leitura: ${esc(MOTIVOS[minha])}.</p>` : ''}
-        </article>`;
-      }).join('')}
-    </section></div>`;
+          <div class="sinais">${sinaisDe(p)}${condicoesDe(p)}</div>
+          ${p.dilema ? `<p>${esc(p.dilema)}. Que alternativas você percebia?</p>` : ''}
+          <p><strong>${esc(p.conceito.titulo)}</strong></p><p>${esc(p.conceito.texto)}</p>
+          <p>Essa leitura explica sua ação? O que muda se você se coloca no lugar de quem foi afetado?</p>
+        </details>
+      </article>`;
+    }).join('')}
+  </section></div>`;
 }
 
 function telaRetomadas() {
+  desligarConsulta();
   const { rodada, pos, rodadas, consultou } = retomadas;
   const caso = rodadas[rodada][pos];
   const { forma } = caso;
   const opcoes = caso.opcoes;
+  caso.posicao ??= posicaoDaConsulta(opcoes.length);
+  visao = { exibida: !!(caso.exibida || consultou), abriuInfo: consultou };
   topo.hidden = true;
   app.innerHTML = `
     <div class="cena-grade">
@@ -490,7 +577,7 @@ function telaRetomadas() {
         <p class="etiqueta entra">O que você faz?</p>
         <div class="opcoes opcoes-cena">
           ${opcoesComConsulta(caso.ordem.map(i => `<button class="btn entra" data-acao="responder-retomada" data-i="${i}">${esc(opcoes[i])}</button>`),
-            consultou ? bilheteConsulta(forma.fato) : botaoConsulta('consultar-retomada'))}
+            consultou ? bilheteConsulta(forma.fato) : botaoConsulta('consultar-retomada'), caso.posicao)}
         </div>
       </section>
     </div>`;
@@ -507,11 +594,15 @@ function telaRetomadas() {
 function apresentarRetomada() {
   telaRetomadas();
   foco();
+  observarConsulta(Infinity, retomadas.rodadas[retomadas.rodada][retomadas.pos]);
 }
 
 function responderRetomada(escolha) {
   const { rodada, pos, rodadas, consultou, registros } = retomadas;
-  registros[rodada].push({ ...rodadas[rodada][pos], escolha, consultou });
+  if (!visao.exibida) visao.verificar?.();
+  desligarConsulta();
+  registros[rodada].push({ ...rodadas[rodada][pos], escolha, consultou, exibida: visao.exibida });
+  visao = null;
   retomadas.consultou = false;
   retomadas.pos++;
   if (retomadas.pos < rodadas[rodada].length) {
@@ -525,6 +616,19 @@ function responderRetomada(escolha) {
   }
 }
 
+function consultaNaRetomada(r) {
+  if (r.consultou) return 'Consultou a informação adicional.';
+  if (r.exibida === false) return 'O botão de consulta ficou fora da área visível.';
+  return r.exibida ? 'O botão apareceu e a informação ficou sem consulta.' : 'Não há registro de visibilidade do botão de consulta.';
+}
+
+function resumoDeConsultas(itens) {
+  const visiveis = itens.flatMap(p => [p.antes, p.depois]).filter(teveOportunidade);
+  const pares = itens.filter(p => p.repetiuConsulta != null);
+  return `<p>${consultaDoBalanco(visiveis.filter(r => r.consultou).length, visiveis.length)}</p>
+    ${pares.length ? `<p>O uso da consulta se repetiu em ${pares.filter(p => p.repetiuConsulta).length} de ${pares.length} pares com o botão visível nas duas situações.</p>` : ''}`;
+}
+
 function relatorioRepeticao(E) {
   const pares = cruzarRodadas(retomadas.registros[0], retomadas.registros[2]);
   const grupos = EXIGENCIAS.map((titulo, nivel) => [titulo, pares.filter(p => p.nivel === nivel)]);
@@ -533,9 +637,8 @@ function relatorioRepeticao(E) {
     <p>Antes e depois do dia, você respondeu a situações diferentes com conflitos semelhantes. Em cada par, o nível de exigência foi o mesmo nas duas situações. Agora você pode ver onde seu modo de agir ou de buscar informação se repetiu e interpretar suas escolhas pelos conceitos de ética.</p>
     <div class="par">${grupos.map(([titulo, itens]) => `<div>
       <h4>${titulo}</h4>
-      <p>Consulta em ${itens.flatMap(p => [p.antes, p.depois]).filter(r => r.consultou).length} de ${itens.length * 2} decisões.</p>
-      <p>Mesma estratégia em ${itens.filter(p => p.repetiuEscolha).length} de ${itens.length} pares.
-        Mesmo comportamento de consulta em ${itens.filter(p => p.repetiuConsulta).length} de ${itens.length}.</p>
+      ${resumoDeConsultas(itens)}
+      <p>Mesma estratégia em ${itens.filter(p => p.repetiuEscolha).length} de ${itens.length} pares.</p>
       ${itens.map(p => `<details class="conceito">
         <summary>${esc(p.tema)} · ${p.repetiuEscolha ? 'estratégia repetida' : 'estratégia diferente'}</summary>
         <p><strong>Conceito ético:</strong> ${esc(p.lente.titulo)}</p>
@@ -543,7 +646,7 @@ function relatorioRepeticao(E) {
           <strong>${esc(registro.forma.titulo)}</strong>
           <p>${esc(registro.opcoes[registro.escolha])}</p>
           <p>${esc(registro.leituras[registro.escolha])}</p>
-          <p class="suave pequeno">${registro.consultou ? 'Consultou a informação adicional.' : 'Seguiu sem abrir a informação adicional.'}</p>
+          <p class="suave pequeno">${consultaNaRetomada(registro)}</p>
         </li>`).join('')}</ol>
       </details>`).join('')}
     </div>`).join('')}</div>
@@ -556,7 +659,7 @@ function relatorioRepeticao(E) {
         <strong>${esc(r.forma.papel ?? 'Papel inicial')} · ${esc(r.forma.titulo)}</strong>
         <p>${esc(r.opcoes[r.escolha])}</p>
         <p>${esc(r.leituras[r.escolha])}</p>
-        <p class="suave pequeno">${r.consultou ? 'Consultou a informação adicional.' : 'Seguiu sem abrir a informação adicional.'}</p>
+        <p class="suave pequeno">${consultaNaRetomada(r)}</p>
       </li>`).join('')}</ol>
     </details>`).join('')}
     <p class="suave pequeno">As situações têm contextos diferentes e aconteceram na mesma sessão. A urgência faz parte do contexto. As leituras éticas são interpretações das ações, e uma mesma ação pode ter motivos diferentes.</p>
@@ -566,12 +669,14 @@ function relatorioRepeticao(E) {
 function relatorioTensao(E) {
   const pontos = rev.dados.pontos;
   const conflito = pontos.find(p => p.cenaId === 'horario');
+  if (!conflito) return '';
   return `<section class="cartao ${E}" style="--n:2">
     <h3>Quando trabalho e faculdade disputaram o mesmo tempo</h3>
-    <p>A escala do trabalho, a possibilidade de outra advertência, a entrega e a prova colocaram compromissos importantes em conflito.</p>
+    ${conflito.situacao ? `<p>${esc(conflito.situacao)}</p>` : ''}
+    ${conflito.informacao ? `<p class="info">${esc(conflito.informacao)}</p>` : ''}
     <p><strong>Sua escolha:</strong> ${esc(conflito.escolha)}</p>
     <p><strong>O que aconteceu:</strong> ${esc(conflito.desfecho)}</p>
-    <p class="suave pequeno">${conflito.abriuInfo ? 'Você perguntou sobre a possibilidade de trocar a escala.' : 'Você decidiu sem perguntar sobre a possibilidade de trocar a escala.'}</p>
+    <p class="suave pequeno">${estadoConsulta(conflito)}</p>
   </section>`;
 }
 
@@ -584,8 +689,8 @@ function conceitosDe(a) {
 function relatorioNiveis(E) {
   const r = gerarRetorno(rev.dados.pontos, { instituicao: D().instituicao });
   return `<section class="cartao ${E}" style="--n:1">
-    <h3>Nas situações de mais e de menos estresse</h3>
-    <p class="suave pequeno">Cada cena do seu dia foi sorteada com um nível de estresse na história (baixo, médio ou alto). É o nível da situação, não o que você sentiu. As cenas mudam de um nível para outro, então use o que segue para conversar e discordar, não como veredito.</p>
+    <h3>Nas situações de maior e menor pressão</h3>
+    <p class="suave pequeno">Cada nível descreve a pressão prevista no roteiro. Só você conhece o que sentiu. As cenas mudam de um nível para outro. Você pode discordar da leitura proposta.</p>
     <div class="niveis">${r.porNivel.map(n => `<div class="nivel nivel-${n.nivel}"><strong>${esc(n.nome)}</strong><span>${n.cenas.length ? n.cenas.map(esc).join(' · ') : 'nenhuma cena'}</span></div>`).join('')}</div>
     ${r.achados.length ? `<ul class="achados">${r.achados.map(a => `<li><strong>${esc(a.titulo)}.</strong> ${esc(a.texto)}${conceitosDe(a)}</li>`).join('')}</ul>` : '<p>Poucas cenas em cada nível para uma comparação.</p>'}
     ${r.temComparacao ? '' : '<p class="suave pequeno">Neste sorteio houve poucas cenas de um dos níveis, então a comparação entre alto e baixo estresse não foi feita.</p>'}
@@ -598,18 +703,18 @@ function relatorioEixos(E) {
   const verb = ids => ids.map(id => GLOSSARIO[id]).filter(Boolean);
   return `<section class="cartao ${E}" style="--n:1">
     <h3>O que o seu dia pôs à prova</h3>
-    <p class="suave pequeno">Cada cena exercita uma competência ética. Aqui estão as que apareceram no seu dia, com a pergunta para levar à discussão.</p>
+    <p class="suave pequeno">Cada cena exercita uma competência ética. Se quiser, use as perguntas para refletir em particular.</p>
     <ul class="achados">${mapa.map(e => `<li><strong>${esc(e.titulo)}.</strong> ${esc(e.competencia)} <span class="suave">Cenas: ${e.cenas.map(esc).join(' · ')}.</span><br><em>${esc(e.pergunta)}</em>
       <details class="conceito mini"><summary>Conceitos deste eixo</summary><ul class="limpa pequeno">${verb(e.verbetes).map(c => `<li><strong>${esc(c.termo)}${c.autor ? ` (${esc(c.autor)})` : ''}.</strong> ${esc(c.def)}</li>`).join('')}</ul></details></li>`).join('')}</ul>
   </section>`;
 }
 
-function abaSintese(E) {
+function abaSintese(E, exportar = false) {
   const r = rev.dados;
   const motivos = MOTIVOS.map((texto, i) => ({
     texto, total: Object.values(contestacoes).filter(motivo => motivo === i).length
   })).filter(motivo => motivo.total > 0).sort((a, b) => b.total - a.total);
-  const leituras = Object.entries(r.medias).sort((a, b) => b[1] - a[1]);
+  const leituras = Object.entries(r.medias);
   return `
     <section class="cartao ${E}" style="--n:1">
       <h2>O seu dia, em resumo</h2>
@@ -618,26 +723,22 @@ function abaSintese(E) {
           <ul>${leituras.map(([chave, valor]) => `<li>${NOME[chave]} · ${Math.round(valor * 100)}%</li>`).join('')}</ul>
         </li>
         <li>${consultaDoBalanco(r.conferiu, r.podiaConferir)}</li>
-        <li><strong>O que você disse que pesou</strong>
-          ${motivos.length
-            ? `<ul>${motivos.map(m => `<li>${esc(m.texto)} · ${m.total} ${m.total === 1 ? 'decisão' : 'decisões'}</li>`).join('')}</ul>`
-            : 'Você pode registrar seus motivos na aba Decisões.'}
-        </li>
+        ${!exportar && motivos.length ? `<li data-pessoal><strong>Suas marcações pessoais</strong><ul>${motivos.map(m => `<li>${esc(m.texto)} · ${m.total} ${m.total === 1 ? 'decisão' : 'decisões'}</li>`).join('')}</ul></li>` : ''}
       </ul>
-      <p class="suave pequeno" style="margin-top:12px">Compare os pesos das alternativas com os motivos que você relatou. Pense onde convergem e onde a mesma ação pode ter justificativas diferentes.</p>
+      <p class="suave pequeno" style="margin-top:12px">Os pesos pertencem ao roteiro. Você pode ter agido por motivos diferentes. Uma decisão rápida pode vir da experiência e uma decisão ponderada pode incluir empatia. Nenhum eixo indica superioridade moral.</p>
     </section>
     ${relatorioNiveis(E)}
     ${relatorioEixos(E)}
     ${D().completo && retomadas?.registros?.[0] ? relatorioRepeticao(E) + relatorioTensao(E) : ''}
     <div class="par">
       <section class="cartao ${E}" style="--n:2">
-        <h3>Sete perguntas para rever o dia</h3>
+        <h3>Sete perguntas para rever o dia</h3><p class="sub">Este roteiro é um guia, sem ordem obrigatória. Use as perguntas que fizerem sentido para você, em silêncio e sem precisar escrever.</p>
         <table class="sintese"><tbody>
           ${SINTESE.map(([p, c]) => `<tr><td>${esc(p)}</td><td>${esc(c)}</td></tr>`).join('')}
         </tbody></table>
       </section>
       <section class="cartao ${E}" style="--n:3">
-        <h3>Para argumentar</h3>
+        <h3>Para pensar em particular</h3>
         <ul class="limpa">
           <li>Que decisão você manteria, mesmo sabendo o desfecho?</li>
           <li>Que decisão você mudaria, e o que precisaria ter percebido antes?</li>
@@ -647,32 +748,33 @@ function abaSintese(E) {
       </section>
     </div>
     <div class="estreita">
-      ${D().completo ? `<details class="conceito"><summary>${esc(BASE_ESTRESSE.titulo)}</summary><p>${esc(BASE_ESTRESSE.texto)}</p><ul class="limpa pequeno">${BASE_ESTRESSE.referencias.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
-      <p class="aviso">Simulação de aprendizagem. As leituras são interpretações para discutir em aula.${retomarNaAba ? ' O dia está disponível nesta aba.' : ''}</p>
+      <details class="conceito"><summary>${esc(BASE_ESTRESSE.titulo)}</summary><p>${esc(BASE_ESTRESSE.texto)}</p><ul class="limpa pequeno">${BASE_ESTRESSE.referencias.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>
+      <p class="aviso">Simulação de aprendizagem. As leituras propõem hipóteses para sua reflexão pessoal.${retomarNaAba ? ' O dia está disponível nesta aba.' : ''}</p>
 
     </div>`;
 }
 
 const INTRO = {
-  balanco: 'O que aconteceu, quais escolhas ajudam a explicar e uma pergunta para levar adiante.',
+  balanco: 'Recupere uma escolha antes de abrir as leituras teóricas.',
   curvas: 'Veja os intervalos registrados na sessão e explore os pesos das alternativas em separado.',
-  decisoes: 'Reveja a ação, o desfecho e o conceito. Se quiser, registre o que pesou para você em cada decisão.',
-  sintese: 'O percurso inteiro, para rever e argumentar.',
+  decisoes: 'Reveja o que estava ao seu alcance antes de abrir as interpretações.',
+  sintese: 'Para você comparar suas decisões e as leituras possíveis do roteiro, em particular.',
   aplicar: 'Exercite um conceito do dia em uma nova situação do cotidiano.'
 };
 
-const MIN_APLICACAO = 40; // caracteres para liberar o conceito e a cópia do texto
-function abaAplicar(E) {
+const MIN_APLICACAO = 1; // copiar ou baixar apenas se houver texto
+function abaAplicar(E, exportar = false) {
   const ok = rev.respostaAplicacao.trim().length >= MIN_APLICACAO;
   return `<div class="estreita"><section class="cartao ${E}" style="--n:1">
     <h2>${esc(D().APLICACAO.titulo)}</h2>
     <p>${esc(D().APLICACAO.situacao)}</p>
-    <label for="resposta-aplicacao"><strong>${esc(D().APLICACAO.pergunta)}</strong></label>
-    <textarea id="resposta-aplicacao" rows="6" maxlength="2000" aria-describedby="aviso-aplicacao">${esc(rev.respostaAplicacao)}</textarea>
-    <p id="aviso-aplicacao" class="suave pequeno">Escreva a sua decisão e o porquê, com as suas palavras (pelo menos uma ou duas frases). Sem nota. O texto fica nesta aba. Você pode copiar ou baixar para levar à discussão.</p>
-    <div class="acoes" id="acoes-aplicacao"><button class="btn principal" data-acao="copiar-texto" ${ok ? '' : 'disabled'}>Copiar meu texto</button><button class="btn secundario" data-acao="baixar-texto" ${ok ? '' : 'disabled'}>Baixar (.txt)</button></div>
+    <p><strong>${esc(D().APLICACAO.pergunta)}</strong></p>
+    ${exportar ? '' : `<div data-pessoal><label for="resposta-aplicacao">Meu rascunho pessoal, se eu quiser escrever</label>
+    <textarea autocomplete="off" id="resposta-aplicacao" rows="5" maxlength="2000" aria-describedby="aviso-aplicacao">${esc(rev.respostaAplicacao)}</textarea>
+    <p id="aviso-aplicacao" class="suave pequeno">Pode refletir em silêncio e abrir o conceito sem preencher o campo. Se quiser guardar o rascunho, copie ou baixe o texto antes de recarregar a página.</p>
+    <div class="acoes" id="acoes-aplicacao"><button class="btn principal" data-acao="copiar-texto" ${ok ? '' : 'disabled'}>Copiar meu texto</button><button class="btn secundario" data-acao="baixar-texto" ${ok ? '' : 'disabled'}>Baixar (.txt)</button></div></div>`}
     <p id="retorno-texto" class="suave pequeno" role="status"></p>
-    <details class="conceito" id="conceito-aplicacao"${ok ? '' : ' hidden'}><summary>Explorar o conceito depois de refletir</summary><p>${esc(D().APLICACAO.leitura)}</p></details>
+    <details class="conceito" id="conceito-aplicacao"><summary>Explorar o conceito depois de refletir</summary><p>${esc(D().APLICACAO.leitura)}</p></details>
   </section></div>`;
 }
 function textoDaAplicacao() {
@@ -682,8 +784,7 @@ function textoDaAplicacao() {
 function atualizarAplicacao() {
   const ok = rev.respostaAplicacao.trim().length >= MIN_APLICACAO;
   document.querySelectorAll('#acoes-aplicacao button').forEach(b => { b.disabled = !ok; });
-  const c = document.querySelector('#conceito-aplicacao');
-  if (c) c.hidden = !ok;
+
 }
 
 function telaRevelacao() {
@@ -736,12 +837,18 @@ const CHAVE_PARTIDA = 'le_partida_v1';
 
 function gravarPartida(tela) {
   if (!retomarNaAba || !est) return;
-  const cena = tela === 'cena' && visao ? { ordem: visao.ordem, inicio: visao.inicio, abriuInfo: visao.abriuInfo } : null;
-  gravarJSON(CHAVE_PARTIDA, { dia, est, retomadas, rev, contestacoes, tela, cena });
+  const cena = tela === 'cena' && visao ? {
+    ordem: visao.ordem, inicio: visao.inicio, abriuInfo: visao.abriuInfo,
+    posicao: visao.posicao, exibida: visao.exibida, fimConsulta: visao.fimConsulta
+  } : null;
+  // A autorização de retomada abrange a partida, nunca as reflexões pessoais.
+  const painel = rev ? { aba: rev.aba, sel: rev.sel } : null;
+  gravarJSON(CHAVE_PARTIDA, { dia, est, retomadas, rev: painel, tela, cena });
 }
 
 function descartarPartida() {
-  clearTimeout(visao?.relogio);
+  desligarConsulta();
+  for (const k of Object.keys(contestacoes)) delete contestacoes[k];
   retomarNaAba = false;
   est = null; retomadas = null; visao = null; rev = null;
   gravarJSON(CHAVE_PARTIDA, null);
@@ -757,7 +864,9 @@ function retomarPartida(params) {
   }[partida.tela];
   if (!render) return false;
   ({ dia, est, retomadas, rev } = partida);
-  Object.assign(contestacoes, partida.contestacoes);
+  if (partida.tela === 'revelacao') {
+    rev = { dados: resumo(est), aba: rev?.aba ?? 'balanco', sel: rev?.sel ?? 0, abertas: {}, respostaAplicacao: '', anima: false, estreia: false };
+  }
   retomarNaAba = true;
   try { render(); foco(); return true; }
   catch { descartarPartida(); return false; }
@@ -766,7 +875,7 @@ function retomarPartida(params) {
 function cartaoLevar(E) {
   return `<div class="estreita"><section class="cartao ${E}">
     <h3>Levar o seu dia</h3>
-    <p class="suave pequeno">Escolha os blocos que quer salvar, em PDF ou em imagem.</p>
+    <p class="suave pequeno">Salve uma cópia das ações e das leituras em PDF ou imagem. Suas anotações, motivos e respostas pessoais ficam fora da cópia.</p>
     <div class="acoes"><button class="btn principal" data-acao="abrir-salvar">Salvar…</button></div>
   </section></div>`;
 }
@@ -805,6 +914,7 @@ function abrirManual() {
 function fecharManual() {
   document.querySelector('#manual')?.remove();
   manualAberto = false;
+  if (visao && !visao.exibida) visao.verificar?.();
   app.focus({ preventScroll: true });
 }
 const botaoI = document.createElement('button');
@@ -843,7 +953,6 @@ function acao(alvo) {
     descartarPartida();
     retomarNaAba = continuar;
     est = novoEstado(sortearNiveis(Math.random, dia), dia); topo.innerHTML = '';
-    for (const k of Object.keys(contestacoes)) delete contestacoes[k];
     if (D().completo) {
       retomadas = { rodadas: prepararRodadas(), registros: [[], [], []], rodada: 0, pos: 0, consultou: false };
       apresentarRetomada();
@@ -855,6 +964,8 @@ function acao(alvo) {
     telaEscolhaDia();
   } else if (a === 'consultar-retomada') {
     retomadas.consultou = true;
+    visao.abriuInfo = visao.exibida = true;
+    desligarConsulta();
     mostrarBilhete(retomadas.rodadas[retomadas.rodada][retomadas.pos].forma.fato);
     gravarPartida('retomada');
   } else if (a === 'responder-retomada') responderRetomada(i);
@@ -887,7 +998,7 @@ function acao(alvo) {
   }
   else if (a === 'sel') mantendoRolagem(() => { rev.sel = i; });
   else if (a === 'contestar') mantendoRolagem(() => { rev.abertas[i] = true; });
-  else if (a === 'motivo') mantendoRolagem(() => { contestacoes[i] = Number(alvo.dataset.k); });
+  else if (a === 'motivo') mantendoRolagem(() => { if (contestacoes[i] === Number(alvo.dataset.k)) delete contestacoes[i]; else contestacoes[i] = Number(alvo.dataset.k); });
 }
 
 document.addEventListener('click', e => {
@@ -898,7 +1009,6 @@ app.addEventListener('change', e => {
   if (e.target.id === 'escolha-reflexao') {
     rev.reflexaoCena = Number(e.target.value);
     app.querySelector('#campos-reflexao').innerHTML = camposReflexao(rev.reflexaoCena);
-    gravarPartida('revelacao');
   }
   if (e.target.name === 'seguranca-escolha') {
     guardarReflexao({ seguranca: Number(e.target.value) });
@@ -907,7 +1017,7 @@ app.addEventListener('change', e => {
 });
 app.addEventListener('input', e => {
   if (e.target.id === 'informacao-reflexao') guardarReflexao({ informacao: e.target.value });
-  if (e.target.id === 'resposta-aplicacao') { rev.respostaAplicacao = e.target.value; atualizarAplicacao(); gravarPartida('revelacao'); }
+  if (e.target.id === 'resposta-aplicacao') { rev.respostaAplicacao = e.target.value; atualizarAplicacao(); }
 });
 document.addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.ponto-alvo')) { e.preventDefault(); acao(e.target); }

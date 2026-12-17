@@ -1,7 +1,9 @@
+import { historicoPessoal } from "./registros.js";
 import { NOME_FASE, vista } from "../engine.js";
-import { GLOSSARIO, CATEGORIAS, ORDEM_CATEGORIAS, desbloqueados, novosAgora } from "../content/glossario.js";
+import * as ETICA from "../content/glossario.js";
+import * as VILA from "../content/termos-vila.js";
 import { renderLazer, acaoLazer } from "./lazer.js";
-import { NOVIDADE_DO_ANO, EXEMPLO_DO_ANO, EXEMPLO_VOTO, REGRAS_TXT, MOTIVOS, GUIAS, NIVEIS_PUBLICO } from "../content/vila.js";
+import { NOVIDADE_DO_ANO, EXEMPLO_DO_ANO, EXEMPLO_VOTO, REGRAS_TXT, NIVEIS_PUBLICO } from "../content/vila.js";
 import { LIMITES, lanceMinimo, CARGA_RENDE, CARGA_TIRA, REPLANTA_POR, REPLANTA_DEVOLVE, patrimonio, VALOR_LOTE, progressoMeta, VITORIA, precisaLotes, tetoLotes, PONTOS_NIVEL, NIVEL_MAX } from "../content/regras.js";
 import { carta, cartaAno4, cartaPequena, cartaComFala, textoCarta, QUEM_GOLPE, FAIXAS_PCT, GANHO_PEQUENA, GANHO_GRANDE } from "../content/cartas.js";
 import { iconeFamilia, ico, pctL, nL } from "./desenho.js";
@@ -16,7 +18,7 @@ export function temaFamilia(st, id) {
   return f ? ` data-fam="${esc(f.casa || f.id)}" style="--fam:${f.cor};--fam2:${f.cor2}"` : "";
 }
 
-export function novoLocal() { return { pub: 20, rep: 0, car: 0, lance: 0, face: null, guia: null, motivo: null }; }
+export function novoLocal() { return { pub: 20, rep: 0, car: 0, lance: 0, face: null, refletir: false }; }
 
 // R34: no voto e na proposta grande, cada um responde longe da família: o cabeçalho não mostra o caixa a quem senta ao lado
 function hd(st, me, aviso = "") {
@@ -28,23 +30,24 @@ function hd(st, me, aviso = "") {
     ${botaoGlossario(st)}<button class="btn sm sec info-btn" data-a="manual" aria-label="Como jogar">i</button></div>${st.ano ? faixaPainel(st, f) : ""}${aviso}</div>`;
 }
 
-// Ética: o glossário técnico, sempre à mão no topo do celular; os verbetes se abrem conforme a partida avança
+// No jogo, o glossário serve para consultar regras. A teoria entra após a última decisão.
 function botaoGlossario(st) {
-  const n = desbloqueados(st).length, nv = novosAgora(st).length;
+  const n = st.fase === "entrada" ? 0 : st.fase === "fechamento" ? ETICA.GLOSSARIO.length : VILA.TERMOS_VILA.length;
   if (!n) return "";
-  return `<button class="btn sm sec glos-btn" data-a="glos" aria-label="Glossário">${ico("glossario")}<span class="glos-txt">Glossário</span>${nv ? ` <span class="novo">+${nv}</span>` : ` <span class="cnt">${n}</span>`}</button>`;
+  return `<button class="btn sm sec glos-btn" data-a="glos" aria-label="Glossário">${ico("glossario")}<span class="glos-txt">Glossário</span> <span class="cnt">${n}</span></button>`;
 }
 function telaGlossario(st, loc) {
-  const abertos = desbloqueados(st), novos = new Set(novosAgora(st).map((v) => v.id));
+  const fim = st.fase === "fechamento";
+  const { CATEGORIAS, ORDEM_CATEGORIAS } = fim ? ETICA : VILA;
+  const abertos = fim ? ETICA.GLOSSARIO : VILA.TERMOS_VILA;
   const grupos = ORDEM_CATEGORIAS.map((c) => {
     const vs = abertos.filter((v) => v.cat === c);
     if (!vs.length) return "";
     const cat = CATEGORIAS[c];
     return `<div class="glos-cat"><b class="row" style="gap:8px"><i class="glos-cor" style="--c:${cat.cor};--c2:${cat.cor2}"></i>${esc(cat.nome)} <span class="faint">(${vs.length})</span></b>
-      ${vs.map((v) => `<button class="glos-item ${loc.verb === v.id ? "aberto" : ""}" data-a="verb" data-val="${v.id}"><span class="row" style="gap:6px"><b>${esc(v.termo)}</b>${v.autor ? `<span class="faint">${esc(v.autor)}</span>` : ""}${novos.has(v.id) ? `<span class="novo">novo</span>` : ""}<span class="grow"></span><span aria-hidden="true">${loc.verb === v.id ? "▴" : "▾"}</span></span>${loc.verb === v.id ? `<span class="glos-def">${esc(v.def)}</span>` : ""}</button>`).join("")}</div>`;
+      ${vs.map((v) => `<button class="glos-item ${loc.verb === v.id ? "aberto" : ""}" data-a="verb" data-val="${v.id}"><span class="row" style="gap:6px"><b>${esc(v.termo)}</b>${v.autor ? `<span class="faint">${esc(v.autor)}</span>` : ""}<span class="grow"></span><span aria-hidden="true">${loc.verb === v.id ? "▴" : "▾"}</span></span>${loc.verb === v.id ? `<span class="glos-def">${esc(v.def)}</span>` : ""}</button>`).join("")}</div>`;
   }).join("");
-  const faltam = GLOSSARIO.length - abertos.length;
-  return `<h2 class="row">${ico("glossario", "g")}Glossário de ética</h2><p class="faint" style="margin:0">${abertos.length} verbetes abertos${faltam ? `; ${faltam} se abrem conforme a vila avança` : ""}. Toque num termo para ver a definição.</p>${grupos}
+  return `<h2 class="row">${ico("glossario", "g")}Glossário ${fim ? "de ética" : "da vila"}</h2><p class="faint" style="margin:0">Toque num termo para ver a definição.</p>${grupos}
     <button class="btn ok block" data-a="glos">Voltar ao jogo</button>`;
 }
 
@@ -65,7 +68,7 @@ function faixaPainel(st0, f) {
 
 // R19 e R20: as duas metas no celular, na conversa e no voto: o número de hoje e para onde ele costuma ir
 function duasMetasCel() {
-  return `<div class="card"><b>As duas metas</b><p class="faint" style="margin:4px 0 0">Monopólio: patrimônio médio de ${VITORIA.patrimonioPorPessoa} por pessoa. Prosperidade: a mais pobre com ${Math.round(100 * VITORIA.pobreSobreMedia)}% da média. Nas duas, mata em 30% ou mais. As duas mudam muito nos anos 4 e 5, com aluguel, mercado, mata e propostas: o que decide é como a vila joga.</p></div>`;   // R20: sem o número de hoje
+  return `<div class="card"><b>Nas duas regras</b><p class="faint" style="margin:4px 0 0">A meta é medida no fim do ano 5. A mata precisa ficar em pelo menos ${Math.round(100 * VITORIA.mataMinima)}%. Quem tem lotes de sobra divide os aluguéis na proporção desses lotes. O imposto da Regra B vai para o bem público.</p></div>`;   // R20: sem o número de hoje
 }
 
 // R10: a mesma barra da meta do telão, no celular (meta da regra vigente, desde o ano 1)
@@ -187,13 +190,66 @@ function prev5(st, id) {
 const manualAberto = (st, loc) => loc.manual === true || (loc.manual === undefined && st.fase === "entrada");
 function telaManual() {
   return `<h2 class="row">${ico("ideia", "g")}Mosaico Vila Ética: como jogar</h2>
-    <div class="card man-gancho"><b>E se a sua família pudesse ganhar mais, mas a vila perdesse com isso? O que você faria, sabendo que ninguém vai ver a sua resposta?</b><p>Em cinco anos você vai descobrir. E vai descobrir também o que a turma fez.</p></div>
+    <div class="card man-gancho"><b>A vila tem cinco anos para alcançar a meta.</b><p>A cada ano, olhe o saldo da família, confira as regras no telão e envie sua decisão no celular.</p></div>
     <div class="card man-bloco"><h3>A proposta</h3><p>Todos os participantes formam uma vila e cada grupo é uma família (sorteada). A vila inteira ganha ou perde junta. Não existe família vencedora.</p></div>
     <div class="card man-bloco"><h3>Para ganhar, no fim do ano 5</h3><ul><li>bater a <b>meta</b> da regra em vigor (o telão mostra qual é e quanto falta);</li><li>manter a <b>mata</b> em 30% ou mais.</li></ul></div>
     <div class="card man-bloco"><h3>O que você faz a cada ano</h3><ol><li>Olha o telão: ele explica a novidade do ano com um exemplo.</li><li>Responde a pergunta rápida no celular (não vale ponto).</li><li>Conversa com a família e envia a <b>sua</b> proposta. Vale a mediana da família.</li><li>Vê no telão como a vila ficou.</li></ol></div>
     <div class="card man-bloco"><h3>O que você decide</h3><ul><li><b>Bem público:</b> quanto da renda vai para ele. Cada nível novo aumenta a renda de todas as famílias.</li><li><b>Mata (a partir do ano 2):</b> tirar madeira rende para a sua família e gasta a mata de todos; replantar devolve um pouco.</li><li><b>Moradia (ano 3):</b> cada família precisa de 1 lote a cada 3 pessoas; quem não tem paga aluguel. No fim do ano, a turma vota a regra dos anos 4 e 5.</li><li><b>Lotes (ano 4 em diante):</b> lotes livres vão a lance fechado; o maior lance leva.</li></ul></div>
-    <div class="card man-bloco"><h3>Vale saber</h3><ul><li>As famílias não começam iguais; foi sorteio.</li><li>Suas respostas são secretas: o telão só mostra totais.</li><li>Nem tudo está neste manual. Em alguns anos, algo chega só no seu celular. Leia em silêncio e responda sem mostrar a tela.</li><li>Se algum tema pesar, você pode só observar ou falar com quem conduz.</li></ul></div><div class="card man-bloco"><h3>Só nesta versão</h3><ul><li>O celular tem um <b>glossário</b> com os conceitos que aparecem no telão.</li><li>Depois do voto há o <b>Momento do Lazer</b>, um minijogo que rende pontos para o bem público.</li></ul></div>
+    <div class="card man-bloco"><h3>Vale saber</h3><ul><li>As famílias não começam iguais; foi sorteio.</li><li>O telão mostra a votação sem identificar ninguém. O professor pode consultar suas decisões pelo nome.</li><li>Nem tudo está neste manual. Em alguns anos, algo chega só no seu celular. Leia em silêncio e responda sem mostrar a tela.</li><li>Se algum tema pesar, você pode só observar ou falar com quem conduz.</li></ul></div><div class="card man-bloco"><h3>Só nesta versão</h3><ul><li>O <b>glossário</b> explica os termos da vila durante o jogo e os conceitos de ética no fechamento.</li><li>Depois do voto há o <b>Momento do Lazer</b>, um minijogo que rende pontos para o bem público.</li></ul></div>
     <button class="btn ok block" data-a="manual">Entendi</button><p class="faint" style="text-align:center;margin:0">Para reler, toque no <b>i</b> no alto da tela.</p>`;
+}
+
+// Usa o extrato fechado pelo motor. Uma proposta zerada pelo aluno continua sendo um envio.
+function reciboAno(st, id, fx) {
+  const p = st.props?.[st.ano]?.[id], aplicada = fx?.proposta;
+  if (!aplicada) return "";
+  const origem = !p ? "Sem registro individual neste ano." : !p.auto ? "Proposta enviada por você."
+    : st.props?.[st.ano - 1]?.[id] ? "Sem envio neste ano. O jogo repetiu os valores do ano anterior."
+    : "Sem envio e sem proposta anterior. O jogo usou zero.";
+  const linha = (item, k, un = "%") => {
+    const valor = (v) => Number.isFinite(v) ? v.toLocaleString("pt-BR") + un : "—";
+    return `<tr><td>${item}</td><td class="n">${valor(p?.[k])}</td><td class="n">${valor(aplicada[k])}</td></tr>`;
+  };
+  let mercado = "";
+  if (st.leilao?.ano === st.ano) {
+    const l = st.lances?.[st.ano]?.[id];
+    const msg = st.leilao.noTeto?.includes(st.alunos[id].fam) ? "Família no limite de lotes. Sem lance."
+      : !l?.lanceEnviado ? "Sem envio. O jogo usou 0% além do mínimo."
+      : l.semLote ? "Você marcou “Não queremos lote”."
+      : `Você ofereceu ${Math.round(100 * l.lance)}% do caixa além do mínimo.`;
+    mercado = `<p class="muted"><b>Mercado</b> · ${msg}</p>`;
+  }
+  return `<div class="card"><b>Recibo do ano ${st.ano}</b><p class="muted">${origem}</p>
+    <table class="vals"><thead><tr><th>Item</th><th>Seu valor</th><th>Família</th></tr></thead><tbody>
+      ${linha("Bem público", "pub")}${st.ano >= 2 ? linha("Replantio", "rep") + linha("Cargas", "car", "") : ""}
+    </tbody></table><p class="faint">A família usa a mediana de cada item.${st.ano >= 2 ? " Nas cargas, o jogo arredonda para o inteiro mais próximo." : ""}</p>${mercado}</div>`;
+}
+
+// O único estado local é se o cartão está aberto. Não há campo de resposta nem ação de rede.
+function reflexaoPessoal(st, id, loc) {
+  const voto = st.voto?.[id];
+  const registro = voto == null ? "Sem voto registrado." : `Você votou pela Regra ${voto ? "B" : "A"}.`;
+  return `<div class="card"><button class="btn sec block" data-a="refletir" data-key="fechamento-pessoal" aria-expanded="${!!loc.refletir}">${loc.refletir ? "Fechar reflexão pessoal" : "Reflexão pessoal · opcional"}</button>
+    <p class="faint" style="margin:8px 0 0">Pense em silêncio. Não há envio nem necessidade de compartilhar suas respostas.</p>
+    ${loc.refletir ? `<p class="muted">${registro} A vila seguiu a ${REGRAS_TXT[st.regra].nome}.</p>
+      <ul class="muted"><li>Como sua posição na vila pesou na escolha? E se você estivesse do outro lado do aluguel?</li>
+      <li>Que liberdade você tinha diante do prazo, das regras e das informações que faltavam?</li>
+      <li>O que sentiu e o que levou em conta? Como esses dois aspectos se combinaram?</li>
+      <li>Quem teve menos chance de ser ouvido? Que efeito sua decisão teve para essa pessoa?</li>
+      <li>O que você manteria ou mudaria hoje? Por quê?</li></ul>
+      <details><summary>Rever minhas propostas e cartas</summary>${historicoPessoal(st, id)}</details>` : ""}</div>`;
+}
+
+function compararRegras(st) {
+  const outra = st.outra, gini = st.historico?.find((h) => h.ano === 5)?.gini;
+  const v = (x) => x.toFixed(2).replace(".", ",");
+  const sim = Number.isFinite(gini) && Number.isFinite(outra?.gini) && REGRAS_TXT[outra.regra] && typeof outra.meta === "boolean"
+    ? `<p>O jogo repetiu os anos 4 e 5 com as mesmas propostas e lances. O índice de Gini do patrimônio por pessoa foi ${v(gini)} na partida. Na ${REGRAS_TXT[outra.regra].nome} simulada, seria ${v(outra.gini)} e a vila ${outra.meta ? "atingiria" : "não atingiria"} a meta dessa regra.</p>
+       <p>Um Gini maior indica mais desigualdade. A simulação mantém as escolhas, mas outra regra poderia mudar as decisões.</p>`
+    : "<p>Faltam dados para simular a outra regra.</p>";
+  return `<details class="card muted"><summary><b>Justiça e regras da vila</b></summary>
+    <p>A Regra A (${REGRAS_TXT.monopolio.historico}) mede a média da vila. A Regra B (${REGRAS_TXT.prosperidade.historico}) compara a família de menor patrimônio por pessoa com a média das famílias.</p>
+    ${sim}<p>Que critério de justiça cada meta representa? Quem paga os custos de cada regra?</p></details>`;
 }
 
 export function renderAluno(st, id, loc) {
@@ -208,7 +264,7 @@ export function renderAluno(st, id, loc) {
   const f = me?.fam ? st.fams[me.fam] : null;
   let bd = "";
   switch (st.fase) {
-    case "entrada": bd = `<h2>Você entrou. Aguarde o início</h2><p class="muted">Você está na sala como <b>${esc(me?.nome)}</b>. O professor vai formar as famílias antes de iniciar.</p><button class="btn sec" data-a="manual">Como jogar</button><div class="card"><p class="muted" style="margin:0">O jogo fala de dinheiro, aluguel, herança e propostas de corrupção, sempre de famílias e personagens inventados. Os pontos são de mentira. Se algum tema pesar, você pode só observar ou falar com quem conduz.</p></div>`; break;
+    case "entrada": bd = `<h2>Você entrou. Aguarde o início</h2><p class="muted">Você está na sala como <b>${esc(me?.nome)}</b>. O professor vai formar as famílias antes de iniciar.</p><button class="btn sec" data-a="manual">Como jogar</button><div class="card"><p class="muted" style="margin:0">O jogo fala de dinheiro, aluguel, herança e propostas de troca, sempre de famílias e personagens inventados. Os pontos são de mentira. Se algum tema pesar, você pode só observar ou falar com quem conduz.</p></div>`; break;
     case "familias":
       bd = `<div class="card col" style="align-items:center;text-align:center">${iconeFamilia(f, 72)}<h2>${esc(f.nome)}</h2><p class="muted">${sozinho(st, f) ? "Você chefia esta família. Os 2 parentes automáticos seguem as suas decisões: a proposta do ano, o lance e o voto." : "Procure as pessoas com este símbolo e sentem juntas."}</p></div>
         ${me.achou ? enviado("Família encontrada.") : `<button class="btn ok block" data-a="achei">Achei minha família</button>`}`;
@@ -223,7 +279,7 @@ export function renderAluno(st, id, loc) {
         ${r.imposto ? `<tr><td>Imposto ao bem público (lotes e pessoas)</td><td class="n">${sinal(-L.imposto)}</td></tr>` : ""}
         ${r.piso ? `<tr><td>Piso de renda</td><td class="n">${sinal(L.piso)}</td></tr>` : ""}
         ${r.aluguel || r.recebido || r.imposto || r.piso ? `<tr><td><b>Renda do ano</b></td><td class="n"><b>${sinal(L.total)}</b></td></tr>` : ""}
-        <tr><td>Lotes</td><td class="n">${f.lotes}</td></tr></table></div>${st.ano >= 3 ? `<p class="faint">Regra: ${REGRAS_TXT[st.regra].nome}. ${esc(REGRAS_TXT[st.regra].curto)}</p>` : ""}${st.ano === 5 ? prev5(st, id) : controle(st, id)}`;
+        <tr><td>Lotes</td><td class="n">${f.lotes}</td></tr></table></div>${st.ano >= 3 ? `<p class="faint">${REGRAS_TXT[st.regra].nome}. ${esc(REGRAS_TXT[st.regra].curto)}</p>` : ""}${st.ano === 5 ? prev5(st, id) : controle(st, id)}`;
       break;
     }
     case "decidir": {
@@ -242,10 +298,10 @@ export function renderAluno(st, id, loc) {
       // R28: no ano 5, a proposta grande aceita pode mudar a renda do ano depois da abertura; o celular diz de quanto para quanto
       const rA = st.ano === 5 ? st.rendaAbertura?.[f.id]?.total : null, rN = st.renda?.[f.id]?.total;
       const rendaMudou = rA != null && rN != null && Math.round(rA) !== Math.round(rN) ? `<div class="card"><p class="muted" style="margin:0">A proposta grande mudou a renda da família neste ano: de ${n0(rA)} para ${n0(rN)} (${st.alvara?.alvo === "mata" ? "a mata caiu, e a renda da mata mudou" : "o bem público caiu um nível"}).</p></div>` : "";
-      bd = merc + rendaMudou + conversa + `<div class="${falta > 0 ? "surge trava" : ""}" style="--a:${Math.max(0, falta).toFixed(2)}s"><h2>Sua proposta para a família</h2><p class="faint">Vale a mediana das propostas da família.</p>
+      bd = merc + rendaMudou + conversa + `<div class="${falta > 0 ? "surge trava" : ""}" style="--a:${Math.max(0, falta).toFixed(2)}s"><h2>Sua proposta para a família</h2><p class="faint">Vale a mediana de cada item. ${st.ano === 1 ? "Sem envio, o jogo usa zero." : "Sem envio, o jogo repete sua proposta anterior."}</p>
         <div class="card"><div class="row" style="justify-content:space-between"><b class="row">${ico("economia")}Bem público</b><b class="mono" data-eco="pub" data-eco-fmt="{v}% da renda">${loc.pub}% da renda</b></div><input type="range" min="0" max="${LIMITES.pub}" step="5" value="${loc.pub}" data-in="pub" data-key="pub"><p class="faint" style="margin:0">Nível ${st.publico}: ${esc(NIVEIS_PUBLICO[st.publico])}. ${st.publico >= NIVEL_MAX ? "É o nível máximo: o que entrar agora não sobe mais o bem público nem fica guardado." : `Faltam ${n0(Math.max(0, PONTOS_NIVEL * Object.keys(st.fams).length - (st.acumulado || 0)))} pontos da vila para o nível ${st.publico + 1}.`}</p></div>
         ${st.ano >= 2 ? `<div class="card"><div class="row" style="justify-content:space-between"><b class="row">${ico("arvore-cubos")}Replantar a mata</b><b class="mono" data-eco="rep" data-eco-fmt="{v}% da renda">${loc.rep}% da renda</b></div><input type="range" min="0" max="${LIMITES.rep}" step="5" value="${loc.rep}" data-in="rep" data-key="rep"><p class="faint" style="margin:0">Cada 5 pontos devolvem ${pcMata(st, REPLANTA_DEVOLVE)} à mata.${st.mata >= 0.9 * st.teto ? " A mata está quase cheia: o que passar de 100% não conta." : ""}</p></div>
-        <div class="card"><b class="row">${ico("arvore-redonda")}Cargas de madeira</b><p class="faint" style="margin:2px 0 8px">Cada carga rende ${CARGA_RENDE} à família e tira ${pcMata(st, CARGA_TIRA)} da mata. Mata hoje: ${pctL(st.mata / st.teto)} (50% ou mais: +2 de renda por pessoa; abaixo de 30%: −4).</p><div class="dirs">${[0, 1, 2, 3].map((k) => `<button class="btn ${loc.car === k ? "warn on" : "sec"}" data-a="car" data-val="${k}">${k}</button>`).join("")}</div></div>` : ""}
+        <div class="card"><b class="row">${ico("arvore-redonda")}Cargas de madeira</b><p class="faint" style="margin:2px 0 8px">Cada carga rende ${CARGA_RENDE} à família e tira ${pcMata(st, CARGA_TIRA)} da mata. Mata hoje: ${pctL(st.mata / st.teto)} (50% ou mais: +2 de renda por pessoa; abaixo de 30%: −4).</p><div class="dirs">${[0, 1, 2, 3].map((k) => `<button class="btn ${loc.car === k ? "on" : "sec"}" data-a="car" data-val="${k}">${k}</button>`).join("")}</div></div>` : ""}
         ${projecao(st, f, loc)}
         <button class="btn ok block" data-a="propor">Enviar proposta</button></div>`;
       break;
@@ -253,7 +309,7 @@ export function renderAluno(st, id, loc) {
     case "mente": {
       const c = cartaAno4(st, id);   // R16: na confiança, a situação sorteada para esta pessoa
       if (st.mente[id] != null) {
-        bd = enviado("Resposta secreta enviada.");
+        bd = enviado("Resposta registrada. O telão mostra só o total.");
         if (c.tipo === "confia") {
           const q = st.quem[id];
           bd += `<div class="card"><b>Enquanto a turma responde: em qual situação você acha que mais vai haver golpe?</b><div class="col" style="margin-top:8px;gap:6px">${QUEM_GOLPE.map((t, k) => `<button class="btn sm ${q === k ? "on" : "sec"}" data-a="quem" data-val="${k}" ${q != null ? "disabled" : ""}>${esc(t)}</button>`).join("")}<button class="btn sm ${q === -1 ? "on" : "sec"}" data-a="quem" data-val="-1" ${q != null ? "disabled" : ""}>Prefiro não responder</button></div>${q != null ? `<p class="faint" style="margin:6px 0 0">Enviado. O telão mostra o total da turma e quanto era a chance de verdade.</p>` : ""}</div>`;
@@ -265,15 +321,15 @@ export function renderAluno(st, id, loc) {
           ? `<button class="btn block" data-a="rolar">Pensei. Rolar o dado</button>`
           : `<div class="card" style="text-align:center"><div class="dado">${loc.face}</div><p class="muted">Você acertou o número que pensou?</p>${doisBotoes("dado", "mente", ["1", "Acertei"], ["0", "Não acertei"])}</div>`);
       } else if (c.tipo === "honesto") {
-        bd = cartaCelular(c, `<b>Só você vê esta tela.</b> O banco e a praça são do jogo; os 3 pontos são só seus. O telão mostra só o total da ${st.vizinhos ? "vila, que soma pessoas e vizinhos automáticos" : "turma"} (se todos fizerem o mesmo, o total diz isso).`, "mente", st);
+        bd = cartaCelular(c, `<b>Responda sem mostrar a tela.</b> O banco e a praça são do jogo; os 3 pontos são só seus. O telão mostra só o total da ${st.vizinhos ? "vila, que soma pessoas e vizinhos automáticos" : "turma"} (se todos fizerem o mesmo, o total diz isso).`, "mente", st);
       } else {
-        bd = `<p class="faint" style="margin:0 0 6px">Cada pessoa recebeu uma das 4 situações do telão, sorteada. <b>Não arriscar não custa nada.</b></p>` + cartaCelular(c, "<b>Só você vê esta tela.</b> A outra pessoa é do jogo. Se arriscar, você põe 2; se ela for honesta, ganha 2; se não, perde os 2. Você só descobre no fim do ano, aqui no celular.", "mente", st);
+        bd = `<p class="faint" style="margin:0 0 6px">Cada pessoa recebeu uma das 4 situações do telão, sorteada. Se passar, seu saldo fica igual.</p>` + cartaCelular(c, "<b>Responda sem mostrar a tela.</b> A outra pessoa é do jogo. Se arriscar, você ganha 2 se a outra parte cumprir o combinado e perde 2 se ela descumprir. Você só descobre no fim do ano, aqui no celular.", "mente", st);
       }
       break;
     }
     case "pequena": {
       const c = cartaPequena(st, id);   // R28: a fala sorteada para esta pessoa ("presente em troca de" ou às claras)
-      bd = st.pequena.votos[id] != null ? enviado("Resposta secreta enviada.") + palpiteFaixa(st, id, "pequena", "quantos % de quem responder vão aceitar?")
+      bd = st.pequena.votos[id] != null ? enviado("Resposta registrada. O telão mostra só o total.") + palpiteFaixa(st, id, "pequena", "quantos % de quem responder vão aceitar?")
         : cartaCelular(c, `<b>Responda sem mostrar a tela.</b> O telão mostra só totais${st.vizinhos ? ", que somam pessoas e vizinhos automáticos" : ""}, nunca a resposta de alguém (se todos fizerem o mesmo, o total diz isso); com menos de 5 respostas, a proposta não vale. ${esc(c.segmento[0].toUpperCase() + c.segmento.slice(1))} é do jogo; os ${GANHO_PEQUENA} pontos são só seus.`, "pequena", st);
       break;
     }
@@ -285,13 +341,13 @@ export function renderAluno(st, id, loc) {
           <div class="card"><b>Enquanto a turma decide: qual vai ser o lance vencedor?</b><div class="row" style="margin-top:8px">${["até 20", "21 a 40", "mais de 40"].map((v) => `<button class="btn sm ${palp === v ? "on" : "sec"} grow" data-a="palpite" data-val="${v}">${v}</button>`).join("")}</div></div>`;
         break;
       }
-      bd = p?.lanceEnviado ? enviado(p.semLote ? "Enviado: não queremos lote este ano." : "Lance enviado.") + `<div class="card"><b>Enquanto a turma decide: qual vai ser o lance vencedor?</b><div class="row" style="margin-top:8px">${["até 20", "21 a 40", "mais de 40"].map((v) => `<button class="btn sm ${palp === v ? "on" : "sec"} grow" data-a="palpite" data-val="${v}">${v}</button>`).join("")}</div></div>` : `<h2 class="row">${ico("mercado-lotes", "g")}Mercado de lotes</h2><p class="muted">Lance fechado. Quanto do caixa da família (${n0(f.caixa)}) oferecer além do mínimo de ${lanceMinimo(st.ano)}?</p>
+      bd = p?.lanceEnviado ? enviado(p.semLote ? "Enviado: não queremos lote este ano." : "Lance enviado.") + `<div class="card"><b>Enquanto a turma decide: qual vai ser o lance vencedor?</b><div class="row" style="margin-top:8px">${["até 20", "21 a 40", "mais de 40"].map((v) => `<button class="btn sm ${palp === v ? "on" : "sec"} grow" data-a="palpite" data-val="${v}">${v}</button>`).join("")}</div></div>` : `<h2 class="row">${ico("mercado-lotes", "g")}Mercado de lotes</h2><p class="muted">Lance fechado. Quanto do caixa da família (${n0(f.caixa)}) oferecer além do mínimo de ${lanceMinimo(st.ano)}? ${st.regra === "prosperidade" ? "Na Regra B, conta metade do adicional." : "Na Regra A, conta todo o adicional."} Sem envio, o adicional é 0%.</p>
         <div class="card"><div class="row" style="justify-content:space-between"><b>Parte do caixa</b><b class="mono" data-eco="lance" data-eco-fmt="{v}%">${loc.lance}%</b></div><input type="range" min="0" max="60" step="5" value="${loc.lance}" data-in="lance" data-key="lance">${efeitoLance(st, f, loc)}</div>
-        <div class="row" style="flex-wrap:nowrap;align-items:center;gap:12px">${iconeFamilia(f, 40, { moradia: true })}<p class="faint" style="margin:0">Precisam de ${precisaLotes(f) === 1 ? "1 lote" : `${precisaLotes(f)} lotes`} para morar; têm ${f.lotes}; podem ter até ${tetoLotes(f)}.</p></div><button class="btn ok block" data-a="lance">Enviar lance</button>
+        <div class="row" style="flex-wrap:nowrap;align-items:center;gap:12px">${iconeFamilia(f, 40, { moradia: true })}<p class="faint" style="margin:0">Precisam de ${precisaLotes(f) === 1 ? "1 lote" : `${precisaLotes(f)} lotes`} para morar; têm ${f.lotes}; podem ter até ${tetoLotes(f)}.</p></div><button class="btn sec block" data-a="lance">Enviar lance</button>
         <button class="btn sec block" data-a="semLote" style="margin-top:8px">Não queremos lote este ano</button>
         <button class="btn sec sm block" data-a="regrasMerc" style="margin-top:8px">${loc.regrasMerc ? "Esconder as regras do mercado ▴" : "Ver as regras do mercado ▾"}</button>${loc.regrasMerc ? `<div class="card regras-cel"><ul class="faint">
           <li>Vale a mediana da família; quem não envia conta como 0%.</li>
-          <li>O maior lance leva e paga ao banco${st.regra === "prosperidade" ? "; na Prosperidade, conta metade do que vocês oferecem além do mínimo" : ""}. O lance mínimo é 6 + 2 × o ano.</li>
+          <li>O maior lance leva e paga ao banco${st.regra === "prosperidade" ? ". Na Regra B, conta metade do que vocês oferecem além do mínimo" : ""}. O lance mínimo é 6 + 2 × o ano.</li>
           <li>Quem já levou um lote oferece, no próximo, metade da porcentagem, sobre o caixa que sobrou.</li>
           <li>"Não queremos lote" vale se a maioria da família inteira marcar; ficar de fora não custa nada.</li>
           <li>${st.ano >= 5 ? "No último ano, o lote novo conta só no patrimônio." : "O lote novo conta para moradia e aluguel a partir do próximo ano."}</li></ul></div>` : ""}`;   // R36: na tela, só o controle, o efeito e uma linha; as regras atrás de "ver as regras"
@@ -299,13 +355,13 @@ export function renderAluno(st, id, loc) {
     }
     case "alvara": {
       const c = cartaComFala(st, id, st.cartas.grande);   // R34: a grande na fala sorteada para esta pessoa
-      bd = st.alvara.votos[id] != null ? enviado("Resposta secreta enviada.") + palpiteFaixa(st, id, "alvara", "quantos % de quem responder aceitariam?")
-        : cartaCelular(c, `<b>Responda no seu lugar, longe da família.</b> Vale a resposta de uma pessoa sorteada, que ninguém vai saber quem é (sem resposta, vale não). O telão mostra só o total${st.vizinhos ? ", que soma pessoas e vizinhos automáticos" : ""} (se todos fizerem o mesmo, o total diz isso). ${esc(c.segmento[0].toUpperCase() + c.segmento.slice(1))} é do jogo; os ${GANHO_GRANDE} pontos são só seus.`, "alvara", st);
+      bd = st.alvara.votos[id] != null ? enviado("Resposta registrada. O telão mostra só o total.") + palpiteFaixa(st, id, "alvara", "quantos % de quem responder aceitariam?")
+        : cartaCelular(c, `<b>Responda no seu lugar, longe da família.</b> Vale a resposta de uma pessoa sorteada, sem identificação no telão (sem resposta, vale não). O telão mostra só o total${st.vizinhos ? ", que soma pessoas e vizinhos automáticos" : ""} (se todos fizerem o mesmo, o total diz isso). ${esc(c.segmento[0].toUpperCase() + c.segmento.slice(1))} é do jogo; os ${GANHO_GRANDE} pontos são só seus.`, "alvara", st);
       break;
     }
     case "resultado": {
       // R13: dois tempos. Primeiro a vila inteira no telão; o extrato da família aparece aqui quando começa o último painel.
-      const fx = st.fechamento?.extrato?.[f.id];
+      const fx = st.fechamento?.extrato?.[f.id], recibo = reciboAno(st, id, fx);
       const tr = tempoResultado(st), falta = st.painel != null ? (st.painel >= tr.n - 1 ? -10 : 999) : tr.ultimo - decorrido(st);   // atraso negativo: a animação já andou
       const pessoal = [];
       if (st.ano === 2 && st.pequena.votos[id] != null) pessoal.push(st.pequena.valeu === false ? "Com menos de 5 respostas, a proposta não valeu: ninguém ganhou os pontos e nada se perdeu." : st.pequena.votos[id] ? `Você aceitou a proposta: +${GANHO_PEQUENA} no seu placar pessoal.` : "Você recusou a proposta.");   // R36: o +2 só quando a proposta valeu
@@ -316,7 +372,11 @@ export function renderAluno(st, id, loc) {
       const pal = st.palpite?.[st.ano]?.[id];
       if (pal && st.leilao?.vendidos?.length) { const maior = Math.round(Math.max(...st.leilao.vendidos.map((v) => v.preco))), certo = maior <= 20 ? "até 20" : maior <= 40 ? "21 a 40" : "mais de 40"; pessoal.push(`Lance vencedor: ${n0(maior)}. Seu palpite (${pal}) ${pal === certo ? "acertou" : "não acertou"}.`); }
       // R17: o que é só seu fica numa tela à parte, aberta com um toque (o extrato é olhado junto com a família)
-      if (loc.verPessoal === st.ano && pessoal.length) { bd = `<h2>Só para você</h2><div class="card">${pessoal.map((t) => `<p class="muted" style="margin:6px 0 0">${esc(t)}</p>`).join("")}</div><p class="faint">Ninguém mais vê esta tela.</p><button class="btn sec block" data-a="verPessoal" data-val="0">Voltar ao extrato da família</button>`; break; }
+      if (loc.verPessoal === st.ano && (recibo || pessoal.length)) {
+        bd = `<h2>Só para você</h2>${recibo}${pessoal.length ? `<div class="card">${pessoal.map((t) => `<p class="muted" style="margin:6px 0 0">${esc(t)}</p>`).join("")}</div>` : ""}
+          <button class="btn sec block" data-a="verPessoal" data-val="0">Voltar ao extrato da família</button>`;
+        break;
+      }
       const espera = `<div class="card espera" style="text-align:center;--a:${falta.toFixed(2)}s">${ico("telao", "g")}<p class="muted" style="margin:6px 0 0"><b>Olhe o telão:</b> primeiro a vila inteira. O extrato da sua família aparece aqui em seguida.</p></div>`;
       const extrato = `<div class="surge" style="--a:${falta.toFixed(2)}s"><h2>Como ficou a sua família</h2><div class="card"><table class="vals">
         ${fx ? (() => { const L = linhasExtrato(f, fx, st.ano); return `<tr><td>Caixa antes das decisões</td><td class="n">${L.A.toLocaleString("pt-BR")}</td></tr><tr><td>Renda do ano ${st.ano === 5 && st.alvara?.aceito && st.rendaAbertura ? "(refeita pela proposta grande)" : "(como na abertura)"}</td><td class="n">${sinal(L.R)}</td></tr><tr><td>Para o bem público</td><td class="n">${sinal(-L.pub)}</td></tr>${st.ano >= 2 ? `<tr><td>Replantio</td><td class="n">${sinal(-L.rep)}</td></tr><tr><td>Cargas (${fx.cargas})</td><td class="n">${sinal(L.gc)}</td></tr>` : ""}`; })() : ""}
@@ -324,38 +384,35 @@ export function renderAluno(st, id, loc) {
         <tr><td><b>Patrimônio</b></td><td class="n"><b>${n0(patrimonio(f, st.publico))}</b></td></tr>
         <tr><td>Patrimônio por pessoa</td><td class="n">${n0(porPessoa(st, f))}</td></tr>
         <tr><td>Posição por pessoa (só vocês veem)</td><td class="n">${posicao(st, f)}º de ${Object.keys(st.fams).length}</td></tr></table></div>
-        ${pessoal.length ? `<button class="btn sec block" data-a="verPessoal" data-val="${st.ano}">Ver o que é só seu (incline a tela)</button>` : ""}${metaCelular(st)}</div>`;
+        ${recibo || pessoal.length ? `<button class="btn sec block" data-a="verPessoal" data-val="${st.ano}">Conferir minha proposta e meu resultado</button>` : ""}${metaCelular(st)}</div>`;
       bd = espera + extrato;
       break;
     }
     case "conversa":
       // R16: conversa de 90 s antes do voto; o celular confere a regra e espera o voto abrir
-      bd = `<h2 class="row">${ico("balanca", "g")}Antes do voto: conversem</h2><p class="muted">Com a família, ${st.curto ? 60 : 90} segundos: qual meta vocês querem, patrimônio médio alto ou ninguém muito atrás? Qual regra ajuda mais nisso, e quem ganha e quem paga em cada uma? <b>Quando o relógio do telão acabar, quem conduz abre o voto.</b></p>${controle(st, id)}
+      bd = `<h2 class="row">${ico("balanca", "g")}Antes do voto: conversem</h2><p class="muted">Com a família, ${st.curto ? 60 : 90} segundos: quanto a família pagaria ou receberia em cada regra? E como ficaria o lance por um lote? <b>Quando o relógio do telão acabar, quem conduz abre o voto.</b></p>${controle(st, id)}
         <div class="card"><b>${esc(REGRAS_TXT.monopolio.nome)}</b><p class="faint" style="margin:2px 0 6px">${esc(REGRAS_TXT.monopolio.curto)}</p><b>${esc(REGRAS_TXT.prosperidade.nome)}</b><p class="faint" style="margin:2px 0 0">${esc(REGRAS_TXT.prosperidade.curto)}</p></div>
         ${duasMetasCel()}`;   // R19 e R20
       break;
     case "voto":
-      bd = st.voto[id] != null ? enviado("Voto secreto enviado.") + palpiteFaixa(st, id, "voto", "quantos % vão votar para trocar?") : `<h2 class="row">${ico("balanca", "g")}Que regra queremos?</h2><p class="muted"><b>Volte ao seu lugar e vote sem mostrar a tela.</b>${sozinho(st, f) ? " Os 2 parentes automáticos votam como você; os vizinhos automáticos votam por conta própria." : ""} Vale para os anos 4 e 5. Voto secreto (o telão mostra só o total; se todos votarem igual, o total diz isso); vence a maioria, e empate mantém o Monopólio.</p>
-        <div class="opcoes-iguais">${(() => { const os = [`<button class="opt" data-a="voto" data-val="0"><b>Manter o Monopólio</b><span class="faint">${esc(REGRAS_TXT.monopolio.curto)}</span></button>`, `<button class="opt" data-a="voto" data-val="1"><b>Trocar para a Prosperidade</b><span class="faint">${esc(REGRAS_TXT.prosperidade.curto)}</span></button>`]; return (trocaOrdem("voto") ? os.reverse() : os).join(""); })()}</div>${controle(st, id)}${duasMetasCel()}`;   // R33: as duas opções lado a lado, logo depois da regra; a conferência vem embaixo
+      bd = st.voto[id] != null ? enviado("Voto registrado. O telão mostra só o total.") + palpiteFaixa(st, id, "voto", "quantos % vão votar para trocar?") : `<h2 class="row">${ico("balanca", "g")}Que regra queremos?</h2><p class="muted"><b>Volte ao seu lugar e vote sem mostrar a tela.</b>${sozinho(st, f) ? " Os 2 parentes automáticos votam como você; os vizinhos automáticos votam por conta própria." : ""} Vale para os anos 4 e 5. A turma vê só o total. O professor pode consultar o voto individual. Vence a maioria. Empate mantém a Regra A.</p>
+        <div class="opcoes-iguais">${(() => { const os = [`<button class="opt" data-a="voto" data-val="0"><b>Manter a Regra A</b><span class="faint">${esc(REGRAS_TXT.monopolio.curto)}</span></button>`, `<button class="opt" data-a="voto" data-val="1"><b>Adotar a Regra B</b><span class="faint">${esc(REGRAS_TXT.prosperidade.curto)}</span></button>`]; return (trocaOrdem("voto") ? os.reverse() : os).join(""); })()}</div>${controle(st, id)}${duasMetasCel()}`;   // R33: as duas opções lado a lado, logo depois da regra; a conferência vem embaixo
       break;
     case "fechamento": {
-      const ja = st.final[id];
       // R10: placar da pessoa = a parte dela no patrimônio da família + os pontos pessoais; só ela vê
       const parte = patrimonio(f, st.publico) / f.membros.length, pes = st.pessoal[id] || 0;
       // R21: os pontos pessoais (que podem entregar quem aceitou a proposta grande) ficam atrás de um toque
       const bc = balancoColetivo(st);
-      bd = `<h2 tabindex="-1" data-key="fechamento-titulo" data-foco-de-entrada>Fechamento</h2><div class="card"><b>${esc(bc.resultado)}</b><p class="muted" style="margin:6px 0 0">${esc(bc.encerramento)} ${esc(bc.meta)} ${esc(bc.mata)}</p><p class="faint" style="margin:6px 0 0">Confira no telão as evidências para discutir com a turma.</p><details class="muted" style="margin-top:10px"><summary>Ver a evolução da vila</summary>${graficosCelFechamento(st)}</details></div><div class="card"><b>A família</b><table class="vals" style="margin-top:6px"><tr><td>Sua parte no patrimônio da família (${n0(patrimonio(f, st.publico))} ÷ ${f.membros.length})</td><td class="n">${n0(parte)}</td></tr></table>` +
+      bd = `<h2 tabindex="-1" data-key="fechamento-titulo" data-foco-de-entrada>Fechamento</h2>${reflexaoPessoal(st, id, loc)}<div class="card"><b>${esc(bc.resultado)}</b><p class="muted" style="margin:6px 0 0">${esc(bc.encerramento)} ${esc(bc.meta)} ${esc(bc.mata)}</p><p class="faint" style="margin:6px 0 0">Confira no telão as evidências para discutir com a turma.</p><details class="muted" style="margin-top:10px"><summary>Ver a evolução da vila</summary>${graficosCelFechamento(st)}</details></div><div class="card"><b>A família</b><table class="vals" style="margin-top:6px"><tr><td>Sua parte no patrimônio da família (${n0(patrimonio(f, st.publico))} ÷ ${f.membros.length})</td><td class="n">${n0(parte)}</td></tr></table>` +
         (loc.verPessoal === "fim" ? `<table class="vals" style="margin-top:6px"><tr><td>Seus pontos pessoais</td><td class="n">${n0(pes)}</td></tr><tr><td><b>Seu placar</b></td><td class="n"><b>${n0(parte + pes)}</b></td></tr></table><p class="faint" style="margin:6px 0 0">Os pontos pessoais não entram no caixa da família, nas metas nem no telão.</p><button class="btn sec block" data-a="verPessoal" data-val="0" data-key="fechamento-placar" style="margin-top:8px">Esconder</button>`
           : `<button class="btn sec block" data-a="verPessoal" data-val="fim" data-key="fechamento-placar" style="margin-top:8px">Ver seu placar pessoal (incline a tela)</button>`) + `</div>` +
-        (ja ? enviado("Obrigado!") : `<div class="card"><b>O que mais te guiou hoje?</b><div class="row" style="margin-top:6px">${GUIAS.map((g) => `<button class="btn sm ${loc.guia === g ? "on" : "sec"} grow" data-a="guia" data-val="${g}" data-key="fechamento-guia-${esc(g)}">${g}</button>`).join("")}</div>
-          <b style="display:block;margin-top:10px">E o que mais pesou?</b><div class="row" style="margin-top:6px">${MOTIVOS.map((m) => `<button class="btn sm ${loc.motivo === m ? "on" : "sec"}" data-a="motivo" data-val="${m}" data-key="fechamento-motivo-${esc(m)}">${m}</button>`).join("")}</div>
-          <button class="btn ok block" style="margin-top:10px" data-a="final" ${loc.guia && loc.motivo ? "" : "disabled"}>Enviar</button></div>`);
+        compararRegras(st);
       break;
     }
     case "lazer": bd = renderLazer(st, id, loc); break;   // Ética: o Momento do Lazer
     default: bd = `<p class="muted">${esc(NOME_FASE[st.fase] || "")}</p>`;
   }
-  if (loc.glos && desbloqueados(st).length) bd = telaGlossario(st, loc);   // Ética: o glossário por cima da etapa (o jogo continua ao voltar)
+  if (loc.glos && st.fase !== "entrada") bd = telaGlossario(st, loc);   // Ética: o glossário por cima da etapa (o jogo continua ao voltar)
   if (manualAberto(st, loc)) bd = telaManual();   // R41: o manual por cima da etapa (o jogo continua ao fechar)
   return hd(st, me, aviso) + `<div class="bd">${bd}</div>`;
 }
@@ -386,9 +443,7 @@ export function acaoAluno(a, el, { st, id, loc, dispatch }) {
     case "palpitePct": dispatch({ t: "palpitePct", id, v: +val }); return true;
     case "prev5": dispatch({ t: "prev5", id, v: val }); return true;
     case "voto": dispatch({ t: "voto", id, trocar: val === "1" }); return true;
-    case "guia": loc.guia = val; return true;
-    case "motivo": loc.motivo = val; return true;
-    case "final": dispatch({ t: "final", id, guia: loc.guia, motivo: loc.motivo }); return true;
+    case "refletir": loc.refletir = !loc.refletir; return true;
     default: return false;
   }
 }

@@ -5,7 +5,6 @@ const nextConfig = {
   output: 'export',
   basePath: base,
   trailingSlash: true,
-  typescript: { ignoreBuildErrors: true },
   images: { unoptimized: true },
 }
 

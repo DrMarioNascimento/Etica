@@ -1,5 +1,6 @@
 import { FASES, nomeFase, progresso, nFamilias, planoVila, MIN_PESSOAS } from "../engine.js";
 import { REGRAS_TXT } from "../content/vila.js";
+import { historicoPessoal } from "./registros.js";
 import { carta } from "../content/cartas.js";
 import { iconeFamilia, ico } from "./desenho.js";
 import { paineisResultado, painelAtual } from "./telao.js";
@@ -23,11 +24,11 @@ const n0 = (x) => Math.round(x).toLocaleString("pt-BR");
 let inicioAula = null;
 // R36: o que acontece com quem não envia, etapa por etapa (antes, "mantém a proposta anterior" em todas, e no mercado o lance não passa de um ano para o outro)
 const RODAPE_ETAPA = {
-  decidir: "Quem não enviar até avançar mantém a proposta do ano anterior (bem público, replantio e cargas).",
+  decidir: "Sem envio, vale a proposta anterior. No primeiro ano, o jogo usa zero.",
   lances: "Quem não enviar oferece 0% (o lance não passa de um ano para o outro). Famílias no teto de lotes não dão lance e não entram na conta.",
   pequena: "Quem não responder conta como recusa; com menos de 5 respostas, a proposta não vale.",
   alvara: "Se a pessoa sorteada não responder, vale não.",
-  voto: "Vale a maioria de quem votou; empate mantém o Monopólio.",
+  voto: "Vale a maioria dos votos. Em caso de empate, continua a Regra A.",
   mente: "Quem não responder não ganha nem arrisca nada.",
 };
 const PLANO_FIM_ANO = { 1: 9, 2: 14, 3: 23, 4: 29.5, 5: 36 };   // Ética: com o Momento do Lazer (60 s) e as conversas curtas ligadas (mediana × 1,25 de 315 partidas simuladas)   // R24/R34/R36: medido na simulação r71 (mediana × 1,25 de 315 partidas, turmas de 12 a 40; com o tempo de leitura das cartas e do mercado)
@@ -69,7 +70,7 @@ function statusDe(st, id) {
     case "conversa": return feito(st.controle.voto?.[id] != null, "Conferiu a regra ✓", "Ainda não conferiu a regra");
     case "voto": return feito(st.voto[id] != null, "Votou ✓", "Ainda não votou");
     case "lazer": return feito(!!st.lazer?.res?.[id]?.fim, "Terminou ✓", "Ainda jogando");
-    case "fechamento": return feito(st.final[id] != null, "Respondeu ✓", "Ainda não respondeu");
+    case "fechamento": return ["Reflexão pessoal sem envio", "info"];
     default: return ["Vendo o resultado", "info"];
   }
 }
@@ -113,6 +114,14 @@ function painelFamilias(st) {
   }).join("");
 }
 
+// Acesso individual no menu do professor, nunca na lista projetada.
+function historicoAluno(st, id) {
+  const voto = st.voto[id];
+  return `<details class="card"><summary>Registro individual · uso docente</summary>
+    <p>Voto · ${voto == null ? "sem envio" : voto ? "Regra B" : "Regra A"}</p>
+    ${historicoPessoal(st, id)}<p class="faint">Guarde o sigilo deste registro. A reflexão final fica com o participante.</p></details>`;
+}
+
 function menuModal(st) {
   const p = menuId && st.alunos[menuId];
   if (!p) { menuId = null; return ""; }
@@ -127,7 +136,7 @@ function menuModal(st) {
   }
   b.push(`<button class="btn red" data-a="expulsar">Expulsar da sala</button>`, `<button class="btn sec" data-a="fechar-menu">Fechar</button>`);
   return `<div class="pp-fundo" data-a="fechar-menu"><div class="pp-menu-card" data-a="nada"><div class="pp-tit" style="margin:0">${f ? esc(f.nome) : "Na sala"}${sem ? " · sem sinal" : ""}</div><h3>${esc(p.nome)}</h3>
-    ${sem ? `<p class="pp-aviso red" style="margin:0">Sem sinal há ${tempoSem(sem)}: a tela dela não está aberta.</p>` : ""}${b.join("")}</div></div>`;
+    ${sem ? `<p class="pp-aviso red" style="margin:0">Sem sinal há ${tempoSem(sem)}: a tela dela não está aberta.</p>` : ""}${st.fase === "fechamento" ? historicoAluno(st, menuId) : ""}${b.join("")}</div></div>`;
 }
 const humanosDe = (st, f) => f.membros.filter((m) => !st.alunos[m]?.auto).length;
 
@@ -149,13 +158,13 @@ function corpoProfessor(st) {
     if (st.fase !== "fechamento") extra = relogioAula(st) + cartasDaPartida(st) + `<div class="card" style="padding:10px 12px"><div class="row"><b class="grow">Carta do ano 4</b><button class="btn sm ${st.semTroco ? "sec" : "ok"}" data-a="troco" ${podeTrocar ? "" : "disabled"}>${st.semTroco ? "Desligada" : "Ligada"}</button></div><p class="faint" style="font-size:12px;margin:4px 0 0">Honestidade (como o dado da sorte) ou confiança. Ligada por padrão; desligue se a aula atrasar (economiza cerca de 1 min).</p></div>
       <div class="card" style="padding:10px 12px"><div class="row"><b class="grow">Conversas curtas</b><button class="btn sm ${st.curto ? "ok" : "sec"}" data-a="curto">${st.curto ? "Ligadas" : "Desligadas"}</button></div><p class="faint" style="font-size:12px;margin:4px 0 0">Se ainda faltar tempo: conversa antes do voto em 60 s e conversa da família em 30 s nos anos 4 e 5 (economiza cerca de 1 min).</p></div>` + extra;
   }
-  const anos = st.ano ? `Ano ${st.ano} de 5 · regra ${REGRAS_TXT[st.regra].nome}` : "Antes do ano 1";
+  const anos = st.ano ? `Ano ${st.ano} de 5 · ${REGRAS_TXT[st.regra].nome}` : "Antes do ano 1";
   const todos = !!(p && p.total && p.feito >= p.total && st.fase !== "fechamento");   // R24: a simulação supõe que a etapa fecha uns 5 s depois do último envio; o painel avisa quem conduz
   return `<div class="col">${st.encerrada ? `<div class="pp-aviso red"><b>Aula encerrada.</b> O telão e os celulares já mostram o encerramento. Use “Reabrir a aula” (barra de baixo) se foi sem querer, ou “Sair”.</div>` : ""}<div class="row"><span class="badge" style="background:#7c3aed">P</span><div class="grow"><b>Professor</b><div class="faint" style="font-size:12px">${anos}</div></div></div>
     <div class="card" style="padding:12px"><div class="faint" style="font-size:12px">Etapa ${st.k + 1} de ${FASES.length}</div><h3>${esc(nomeFase(st))}</h3>
     ${p && p.total ? `<div class="row" style="justify-content:space-between;margin-top:6px"><span class="muted">${p.rot}</span><b class="mono">${p.feito}/${p.total}</b></div><div class="prog" style="height:8px"><i style="width:${(100 * p.feito) / p.total}%"></i></div>` : ""}
     <div class="row" style="margin-top:10px"><button class="btn sec grow" data-a="fase" data-val="-1" ${st.k <= 1 || !st.pilha?.length ? "disabled" : ""}>Voltar</button><button class="btn grow${todos ? " ok pronto" : ""}" data-a="fase" data-val="1" ${st.k === 0 || st.fase === "fechamento" ? "disabled" : ""}>${st.fase === "familias" ? "Iniciar partida" : todos ? "Todos enviaram: avançar" : "Avançar"}</button></div>${todos ? `<p class="faint" style="font-size:12px;margin:6px 0 0">Avance em poucos segundos: a turma já espera.</p>` : ""}
-    <p class="faint" style="font-size:12px;margin:8px 0 0">${RODAPE_ETAPA[st.fase] ?? ""}</p></div>${st.fase === "resultado" ? controlePaineis(st) : ""}${st.fase === "fechamento" ? `<div class="card" style="padding:12px"><b>Pergunta ${(st.pergunta || 0) + 1} de 5 no telão</b><div class="row" style="margin-top:8px"><button class="btn sec grow" data-a="pergunta" data-val="-1" ${(st.pergunta || 0) <= 0 ? "disabled" : ""}>◀ Anterior</button><button class="btn grow" data-a="pergunta" data-val="1" ${(st.pergunta || 0) >= 4 ? "disabled" : ""}>Próxima ▶</button></div></div>${(st.pergunta || 0) === 4 ? ROTEIRO_PROFISSAO : ""}${relogioAula(st)}` : ""}${extra}</div>`;
+    <p class="faint" style="font-size:12px;margin:8px 0 0">${RODAPE_ETAPA[st.fase] ?? ""}</p></div>${st.fase === "resultado" ? controlePaineis(st) : ""}${st.fase === "fechamento" ? `<div class="card" style="padding:12px"><b>Pergunta ${(st.pergunta || 0) + 1} de 5 no telão</b><p class="faint" style="margin:6px 0">As perguntas do celular são individuais e opcionais. Não há respostas a aguardar. Discuta só os dados da vila, sem pedir que alguém declare seu voto. Para consultar decisões, abra o menu da pessoa e o registro individual.</p><div class="row" style="margin-top:8px"><button class="btn sec grow" data-a="pergunta" data-val="-1" ${(st.pergunta || 0) <= 0 ? "disabled" : ""}>◀ Anterior</button><button class="btn grow" data-a="pergunta" data-val="1" ${(st.pergunta || 0) >= 4 ? "disabled" : ""}>Próxima ▶</button></div></div>${(st.pergunta || 0) === 4 ? ROTEIRO_PROFISSAO : ""}${relogioAula(st)}` : ""}${extra}</div>`;
 }
 
 // R13: segurar um painel de "Como ficou a vila" ou ir e voltar entre eles (o telão para de passar sozinho)

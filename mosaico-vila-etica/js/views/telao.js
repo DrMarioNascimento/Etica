@@ -1,6 +1,6 @@
 import { nomeFase, progresso, agregadoOk, contagem, vista, ALVO_LAZER, SEG_LAZER } from "../engine.js";
-import { CONCEITOS_DO_MOMENTO, verbete, etiqueta, CATEGORIAS } from "../content/glossario.js";
-import { NOVIDADE_DO_ANO, EXEMPLO_DO_ANO, EXEMPLO_VOTO, REGRAS_TXT, MOTIVOS, GUIAS, NIVEIS_PUBLICO } from "../content/vila.js";
+import { verbete, CATEGORIAS } from "../content/glossario.js";
+import { NOVIDADE_DO_ANO, EXEMPLO_DO_ANO, EXEMPLO_VOTO, REGRAS_TXT, NIVEIS_PUBLICO } from "../content/vila.js";
 import { carta, cartaAno4, CONFIANCA, textoCarta, QUEM_GOLPE, FAIXAS_PCT, faixaDe, CHANCE_GOLPE, falaDe } from "../content/cartas.js";
 import { gini, lanceMinimo, VITORIA, VALOR_LOTE, patrimonio, COLAPSO, progressoMeta, MATA_INICIO, PONTOS_NIVEL } from "../content/regras.js";
 import { iconeFamilia, mapaVila, linhaDoTempo, ico, fileira, unidade, pctL, pctNum, nL, ICO } from "./desenho.js";
@@ -52,12 +52,12 @@ function barra(st0) {
 function rotuloFase(st) {
   if (st.fase === "pequena") return "Proposta pequena · cada um por si";
   if (st.fase === "alvara") return "Proposta grande · uma pessoa sorteada";
-  if (st.fase === "mente" && st.cartas) return carta(st.cartas.ano4).grupo === "confianca" ? "Confiança" : "Honestidade";
+  if (st.fase === "mente" && st.cartas) return "Carta do ano 4";
   return nomeFase(st);
 }
 
 function topo(st, titulo, conc = []) {
-  const p = progresso(st);
+  const p = st.formato === 2 ? st.andamento : progresso(st);
   // Ética: conceitos na mesma linha do título (sem tirar altura das telas cheias, como o fechamento)
   // Largura estimada em "unidades" (1 ≈ um caractere do chip): entra só o que cabe, sem cortar nome ao meio.
   // Título curto (o fechamento): conceitos ao lado do título; título longo (as aberturas): na linha da etapa.
@@ -93,15 +93,14 @@ function sequencia(st, paineis) {
   // R13: quem conduz pode segurar um painel (ou ir e voltar); aí ele fica parado na tela
   if (st.painel != null) {
     const k = Math.min(st.painel, paineis.length - 1);
-    const ck = st.fase === "resultado" ? conceitoPainel(st, paineis[k].nome) : null;   // Ética: o conceito do painel atual
-    return `<div class="seq fixo"><div class="painel" data-tema="${temaDe(paineis[k].nome)}">${paineis[k].html}</div></div><div class="seq-dots fixo">${paineis.map((p, i) => `<span class="${i === k ? "agora" : i < k ? "feito" : ""}">${esc(p.nome)}</span>`).join("")}${ck ? `<span class="conc-dot">${esc(etiqueta(ck))}</span>` : ""}</div>`;
+    return `<div class="seq fixo"><div class="painel" data-tema="${temaDe(paineis[k].nome)}">${paineis[k].html}</div></div><div class="seq-dots fixo">${paineis.map((p, i) => `<span class="${i === k ? "agora" : i < k ? "feito" : ""}">${esc(p.nome)}</span>`).join("")}</div>`;
   }
   const t = decorrido(st);
   let acc = 0;
   const tempos = paineis.map((p) => { const a = acc - t; acc += p.dur; return [a, acc - t]; });
   const ult = (k) => (k === paineis.length - 1 ? "ultimo" : "");
   return `<div class="seq">${paineis.map((p, k) => `<div class="painel ${ult(k)}" data-tema="${temaDe(p.nome)}" style="--a:${tempos[k][0].toFixed(2)}s;--b:${tempos[k][1].toFixed(2)}s">${p.html}</div>`).join("")}</div>
-    <div class="seq-dots">${paineis.map((p, k) => { const ck = st.fase === "resultado" ? conceitoPainel(st, p.nome) : null; return `<span class="${ult(k)}" style="--a:${tempos[k][0].toFixed(2)}s;--b:${tempos[k][1].toFixed(2)}s">${esc(p.nome)}${ck ? `<em class="conc-dot">${esc(etiqueta(ck))}</em>` : ""}</span>`; }).join("")}</div>`;
+    <div class="seq-dots">${paineis.map((p, k) => { return `<span class="${ult(k)}" style="--a:${tempos[k][0].toFixed(2)}s;--b:${tempos[k][1].toFixed(2)}s">${esc(p.nome)}</span>`; }).join("")}</div>`;
 }
 
 const fato = (icone, texto, cls = "") => `<div class="fato ${cls}">${ico(icone)}<span>${texto}</span></div>`;
@@ -112,7 +111,7 @@ function bannerGrande(st) {
   const c = carta(st.cartas.grande), vs = Object.values(st.alvara.votos), ok = agregadoOk(vs.length);
   const e = st.alvara.estrago, falta = Math.max(0, COLAPSO * st.teto - st.mata);
   const efeito = !st.alvara.aceito ? "" : e?.alvo === "mata" ? (falta > 0 ? ` A mata ficou abaixo de 30%: ${Math.max(1, Math.round((100 * falta) / st.teto)) === 1 ? "falta 1 ponto" : `faltam ${Math.round((100 * falta) / st.teto)} pontos`} (cerca de ${n0(Math.ceil((falta / 2) * 5))} de replantio) para ela voltar.` : " Já conta neste ano: dá para replantar.") : e?.niveis ? " Já conta na renda deste ano." : " A renda deste ano não muda.";   // R28: a carta já diz o que se perdeu
-  return `<div class="card banner ${st.alvara.aceito ? "mal" : "bom"}">${fato(c.icone, `${esc(textoCarta(c, st.alvara.aceito ? "aceito" : "recusado", { ...st.alvara.antes, teto: st.teto, perdido: st.alvara.estrago?.pontos }))}${efeito}${ok ? ` <span class="sub">${pct(vs.filter(Boolean).length, vs.length)}% aceitariam.</span>` : ""}`, st.alvara.aceito ? "mal" : "bom")}</div>`;
+  return `<div class="card banner">${fato(c.icone, `${esc(textoCarta(c, st.alvara.aceito ? "aceito" : "recusado", { ...st.alvara.antes, teto: st.teto, perdido: st.alvara.estrago?.pontos }))}${efeito}${ok ? ` <span class="sub">${pct(vs.filter(Boolean).length, vs.length)}% aceitariam.</span>` : ""}`)}</div>`;
 }
 
 // Carta sorteada da etapa (pequena, ano 4 ou grande): o telão mostra a carta e como a resposta conta.
@@ -124,8 +123,8 @@ function telaoCarta(st, c, rodape) {
 
 // R16: na confiança, o telão mostra as 4 situações; cada pessoa recebe uma no celular, e a regra é a mesma em todas
 function telaoConfianca(st) {
-  return topo(st, "Uma questão de confiança") + `<div class="grid" style="grid-template-columns:repeat(4,1fr);gap:1.2cqw">${CONFIANCA.map((id) => { const c = carta(id); return `<div class="card row" style="flex-wrap:nowrap;gap:.8cqw;padding:1cqw 1.2cqw">${ico(c.icone)}<b class="big" style="margin:0">${esc(c.titulo)}</b></div>`; }).join("")}</div>
-    <div class="card destaque"><p class="enorme" style="font-size:3cqw">Cada pessoa recebe no celular <b>uma</b> destas situações. Em todas, você arrisca 2 antes de saber se a outra parte é honesta: honesta, +2; golpe, −2. <b>Não arriscar não custa nada.</b></p></div>
+  return topo(st, "Quatro situações") + `<div class="grid" style="grid-template-columns:repeat(4,1fr);gap:1.2cqw">${CONFIANCA.map((id) => { const c = carta(id); return `<div class="card row" style="flex-wrap:nowrap;gap:.8cqw;padding:1cqw 1.2cqw">${ico(c.icone)}<b class="big" style="margin:0">${esc(c.titulo)}</b></div>`; }).join("")}</div>
+    <div class="card destaque"><p class="enorme" style="font-size:3cqw">Cada pessoa recebe no celular <b>uma</b> destas situações. Se entrar, você ganha 2 se a outra parte cumprir o combinado e perde 2 se ela descumprir. Se passar, o saldo fica igual.</p></div>
     <div class="card como"><p class="big" style="margin:0;font-size:2.05cqw">Depois, no celular: onde vai haver mais golpe? No fim do ano: os golpes da turma (com 5 ou mais confiando) e, se cada situação tiver 5 ou mais, os de cada uma.</p></div>`;
 }
 
@@ -133,7 +132,7 @@ function telaoConfianca(st) {
 // R20: no voto, as duas metas lado a lado, sem o número de "hoje" (no fim do ano 3, a de equidade quase sempre parece batida
 // e a de eficiência quase nunca, e as duas mudam muito nos anos 4 e 5). O voto é sobre a vila que a turma quer.
 function duasMetas() {
-  return `<div class="card" style="width:100%;padding:1cqw 1.4cqw"><p class="rodape" style="margin:0"><b>As duas metas</b> estão no exemplo. As duas mudam muito nos anos 4 e 5, com aluguel, mercado, mata e propostas.</p></div>`;
+  return `<div class="card" style="width:100%;padding:1cqw 1.4cqw"><p class="rodape" style="margin:0"><b>No mercado</b>, o adicional do lance conta por inteiro na Regra A e pela metade na Regra B. O imposto da Regra B vai para o bem público.</p></div>`;
 }
 
 export function renderTelao(st, convite = "") {
@@ -147,7 +146,7 @@ export function renderTelao(st, convite = "") {
     case "familias": {
       const fs = fams(st).slice().sort((x, y) => x.nome.localeCompare(y.nome, "pt-BR")), cols = Math.min(fs.length, 4);   // R20: em ordem alfabética (a herança não fica sempre no primeiro cartão)
       body = topo(st, "Encontre a sua família") + `<div class="grid" style="grid-template-columns:repeat(${cols},1fr);flex:1;min-height:0;align-content:start">${fs.map((f) => `<div class="card fam"><div class="row" style="flex-wrap:nowrap">${iconeFamilia(f, 44)}<b>${esc(f.nome.replace("Família ", ""))}</b><span class="mono conta-fam">${f.membros.filter((m) => st.alunos[m].achou).length}/${f.membros.length}</span></div><p class="nomes">${f.membros.map((m) => esc(st.alunos[m].nome)).join(", ")}</p></div>`).join("")}</div>
-        <p class="rodape">As famílias não começam iguais: uma tem herança e outra começa sem lote. Quem ficou onde foi sorteio, não mérito (o véu da ignorância de Rawls ao contrário). Cada família vê a própria situação no celular.</p>${faixaConceitos(CONCEITOS_DO_MOMENTO.familias)}`;
+        <p class="rodape">As famílias não começam iguais: uma tem herança e outra começa sem lote. O sorteio definiu a posição inicial. Cada família vê a própria situação no celular.</p>`;
       break;
     }
     case "abertura": {
@@ -155,9 +154,9 @@ export function renderTelao(st, convite = "") {
       const rs = Object.values(st.renda || {});
       const aluguel = rs.reduce((a, r) => a + r.aluguel, 0), piso = rs.filter((r) => r.piso > 0).length;
       const v4 = st.ano === 4 ? resultadoVoto(st) : null;
-      body = topo(st, `Ano ${st.ano}: ${esc(nov.titulo)}`, (CONCEITOS_DO_MOMENTO[`abertura${st.ano}`] || []).slice(0, 2)) + (v4 ? v4.html : "") + `<div class="card destaque">${ico(ICONE_ANO[st.ano], v4 ? "g" : "xl")}<p class="${v4 ? "big" : "enorme"}" style="margin:0">${esc(nov.telao || nov.texto)}</p></div>` +
+      body = topo(st, `Ano ${st.ano}: ${esc(nov.titulo)}`) + (v4 ? v4.html : "") + `<div class="card destaque">${ico(ICONE_ANO[st.ano], v4 ? "g" : "xl")}<p class="${v4 ? "big" : "enorme"}" style="margin:0">${esc(nov.telao || nov.texto)}</p></div>` +
         (ex ? `<div class="card" style="flex:1;min-height:0"><h3 class="row">${ico("ideia")}Exemplo resolvido</h3>${exemploLinhas(st, linhasDe(ex, st), 1.5, v4 || linhasDe(ex, st).length >= 4 ? "compacto" : "")}</div><p class="rodape">${v4?.palpite || ""}${v4 ? "Voltem às famílias. No celular: pergunta rápida." : "No celular: uma pergunta rápida para conferir (não vale ponto)."}</p>`
-          : `<div class="card"><p class="big" style="margin:0">${aluguel ? `${n0(aluguel)} pontos de aluguel vão mudar de mãos. ` : ""}${piso ? (piso === 1 ? "1 família recebeu o piso de renda." : `${piso} famílias receberam o piso de renda.`) : "Nenhuma família precisou do piso de renda."}</p></div><p class="rodape">Cada família vê o próprio extrato no celular.</p>`);   // Ética: os conceitos do ano vão na linha do título
+          : `<div class="card"><p class="big" style="margin:0">${aluguel ? `${n0(aluguel)} pontos de aluguel vão mudar de mãos. ` : ""}${piso ? (piso === 1 ? "1 família recebeu o piso de renda." : `${piso} famílias receberam o piso de renda.`) : "Nenhuma família precisou do piso de renda."}</p></div><p class="rodape">Cada família vê o próprio extrato no celular.</p>`);
       break;
     }
     case "decidir":
@@ -168,25 +167,25 @@ export function renderTelao(st, convite = "") {
       { const c = carta(st.cartas.pequena), ef = textoCarta({ ...c, x: "{efeito}" }, "x", { rel: true });
         // R28: o texto da proposta fica só no celular (metade da turma lê "presente em troca de", metade às claras); o telão não entrega a fala
         body = topo(st, esc(c.titulo)) + `<div class="card destaque">${ico(c.icone, "xl")}<p class="enorme">A proposta chegou no celular de cada um. Leia em silêncio e responda sem mostrar a tela.</p></div>
-          <div class="card como"><p class="big" style="margin:0">Proposta pequena: <b>cada um decide por si</b> e cada resposta vale para quem respondeu. Se a turma inteira aceitar, ${esc(ef)}: o estrago de uma proposta grande.</p></div>
+          <div class="card como"><p class="big" style="margin:0">Proposta pequena: <b>cada um decide por si</b> e cada resposta vale para quem respondeu. Se a turma inteira aceitar, ${esc(ef)}: o mesmo efeito de uma proposta grande.</p></div>
           <p class="rodape">A proposta é do jogo, não de um colega. O telão só mostra totais de 5 ou mais respostas; com menos de 5, a proposta não vale.</p>`; }
       break;
     case "mente": {
       const c = carta(st.cartas.ano4);
       if (c.grupo === "confianca") { body = telaoConfianca(st); break; }   // R16: cada um recebe uma das 4 situações
       body = telaoCarta(st, c, c.tipo === "dado" ? "Ninguém, nem o sistema, sabe o número que você pensou. Os 3 pontos são pessoais."
-        : c.tipo === "honesto" ? "Ninguém vai conferir. Os 3 pontos são pessoais e não aparecem no telão."
+        : c.tipo === "honesto" ? "Os 3 pontos são pessoais e ficam fora do telão."
         : `Você decide <b>antes</b> de saber se a outra pessoa é honesta. Cada um encontra uma pessoa diferente. Depois, no celular: em qual situação vai haver mais golpe?`);
       break;
     }
     case "lances": {
       const livres = st.lotes.filter((x) => !x).length;
       // R30: as regras do mercado numa lista curta, uma por linha (antes, um parágrafo com cinco regras); lotes e lance mínimo num cartão só
-      const regras = ["Lance secreto; vale a <b>mediana da família</b> (sem lance, 0).", "O maior lance leva.",
-        ...(st.regra === "prosperidade" ? ["Na Prosperidade, o que passa do mínimo conta pela metade."] : []), "Cada família, até a moradia + 1 lote."];
+      const regras = ["Vale a <b>mediana da família</b>. Sem envio, 0% além do mínimo.", "O maior lance leva.",
+        st.regra === "prosperidade" ? "A Regra B considera metade do adicional." : "A Regra A considera todo o adicional.", "Cada família, até a moradia + 1 lote."];
       body = topo(st, "Mercado de lotes") + `<div class="lado compacto"><div class="card mapa-card">${mapaVila(st, { menor: true })}</div><div class="col">
         <div class="card row" style="flex-wrap:nowrap;gap:1.2cqw">${ico("mercado-lotes", "g")}<div class="big">${st.ano === 5 ? "Voltem às famílias: " : ""}<b class="mono">${Math.min(3, livres)}</b> lotes à venda · lance mínimo <b class="mono">${lanceMinimo(st.ano)}</b></div></div>
-        ${st.ano === 5 && st.alvara?.aceito && estragoReal(st.alvara.estrago) ? `<div class="card banner mal"><p class="big" style="margin:0">Proposta grande aceita: a barra já conta o estrago.</p></div>` : ""}
+        ${st.ano === 5 && st.alvara?.aceito && estragoReal(st.alvara.estrago) ? `<div class="card banner"><p class="big" style="margin:0">A barra já reflete o efeito da proposta aceita.</p></div>` : ""}
         <div class="card"><ol class="regras-lote">${regras.map((t) => `<li>${t}</li>`).join("")}</ol></div>
         </div></div>`;   // R29: no ano 5 com a grande aceita, o telão avisa que a barra já conta o estrago
       break;
@@ -203,17 +202,17 @@ export function renderTelao(st, convite = "") {
       // R16: 90 s de conversa com uma pergunta-guia antes de o voto abrir
       // R17: o exemplo resolvido das duas regras vem logo no começo da conversa (antes, só aparecia no voto)
       body = topo(st, "Antes do voto: conversem") + `<div class="lado"><div class="col" style="min-height:0;gap:1cqw">
-        <div class="card"><p class="enorme" style="margin:0;font-size:2.3cqw">Qual meta vocês querem: patrimônio médio alto ou ninguém muito atrás? Qual regra ajuda mais nisso, e quem ganha e quem paga em cada uma?</p></div>
+        <div class="card"><p class="enorme" style="margin:0;font-size:2.3cqw">Quanto sua família pagaria ou receberia em cada regra? E como ficaria o lance por um lote?</p></div>
         <div class="card" style="flex:1;min-height:0;overflow:hidden"><h3 class="row">${ico("ideia")}Exemplo resolvido: as duas regras</h3>${exemploLinhas(st, EXEMPLO_VOTO.linhas, 1.5, "compacto")}</div></div>
-        <div class="col centro">${cronometro(st, vizSozinhos(st) ? "Conversem entre vocês" : "Conversem na família", st.curto ? 60 : 90)}${duasMetas()}</div></div>${faixaConceitos(CONCEITOS_DO_MOMENTO.conversa)}`;   // Ética
+        <div class="col centro">${cronometro(st, vizSozinhos(st) ? "Conversem entre vocês" : "Conversem na família", st.curto ? 60 : 90)}${duasMetas()}</div></div>`;   // Ética
       break;
     case "lazer": body = telaoLazer(st); break;   // Ética: o Momento do Lazer
     case "voto":
       body = topo(st, "Que regra queremos para os anos 4 e 5?") + `<div class="grid" style="grid-template-columns:1fr 1fr">
-        <div class="card"><h2 class="row">${ico("balanca", "g")}Manter: ${REGRAS_TXT.monopolio.nome}</h2><p class="big" style="margin:.4cqw 0 0">${esc(REGRAS_TXT.monopolio.telao)}</p></div>
-        <div class="card"><h2 class="row">${ico("balanca", "g")}Trocar: ${REGRAS_TXT.prosperidade.nome}</h2><p class="big" style="margin:.4cqw 0 0">${esc(REGRAS_TXT.prosperidade.telao)}</p></div></div>
-        <div class="card destaque"><p class="enorme" style="margin:0;font-size:3cqw">Votem agora no celular, cada um no próprio lugar. As duas metas mudam muito nos anos 4 e 5: votem na vila que vocês querem.</p></div>
-        <p class="rodape">Voto secreto. Vence a maioria; empate mantém o Monopólio.</p>`;   // R19: o exemplo fica na conversa (antes, cortava aqui)
+        <div class="card"><h2 class="row">${ico("balanca", "g")}Manter a ${REGRAS_TXT.monopolio.nome}</h2><p class="big" style="margin:.4cqw 0 0">${esc(REGRAS_TXT.monopolio.telao)}</p></div>
+        <div class="card"><h2 class="row">${ico("balanca", "g")}Adotar a ${REGRAS_TXT.prosperidade.nome}</h2><p class="big" style="margin:.4cqw 0 0">${esc(REGRAS_TXT.prosperidade.telao)}</p></div></div>
+        <div class="card destaque"><p class="enorme" style="margin:0;font-size:3cqw">As duas regras exigem ao menos 30% de mata. Votem pelo celular.</p></div>
+        <p class="rodape">Vence a maioria. Empate mantém a Regra A. O telão mostra só o total dos votos.</p>`;   // R19: o exemplo fica na conversa (antes, cortava aqui)
       break;
     case "fechamento": body = telaoFechamento(st); break;
     default: body = topo(st, "Mosaico Vila Ética");
@@ -233,7 +232,7 @@ export function duracaoTelao(st) {
 
 // Tempo de "Como ficou a vila": 30 s (75 s no ano 3), mais o painel da carta do ano (15 s no ano 2, 20 s no ano 4, 40 s no ano 5).
 // O celular mostra o extrato da família quando começa o último painel (R13: primeiro a vila, depois a própria família).
-const EXTRA_CARTA = { 2: 25, 4: 20, 5: 20 };   // R29: a pequena tem as duas falas e o carimbo: 25 s   // R14: no ano 5, a grande já foi revelada antes das decisões (20 s), e o painel do fim do ano recapitula
+const EXTRA_CARTA = { 2: 25, 4: 20, 5: 20 };   // A pequena mantém os 25 s para conferir o saldo individual.   // R14: no ano 5, a grande já foi revelada antes das decisões (20 s), e o painel do fim do ano recapitula
 export function tempoResultado(st) {
   const ps = paineisResultado(st);
   const total = ps.reduce((a, p) => a + p.dur, 0);   // R16: cada painel fica pelo menos 10 s (o tempo da tela cresce junto)
@@ -289,7 +288,7 @@ function resultadoVoto(st) {
   if (!agregadoOk(vs.length)) return { html: `<div class="card">${fato("balanca", `Regra dos anos 4 e 5: <b>${REGRAS_TXT[st.regra].nome}</b>.`)}</div>`, palpite: "" };
   const p = vs.filter(Boolean).length / vs.length;
   const palpite = agregadoOk(np) ? `Palpite do voto: ${pct(Object.values(pal).filter((v) => v === faixaDe(p)).length, np)}% acertaram. ` : "";
-  return { html: `<div class="card">${fato("balanca", st.votoTrocou ? `Voto: <b>${Math.round(100 * p)}%</b> quiseram trocar: a <b>${REGRAS_TXT.prosperidade.nome}</b> vale nos anos 4 e 5.` : `Voto: <b>${Math.round(100 * p)}%</b> quiseram trocar. Não passou: fica o <b>${REGRAS_TXT.monopolio.nome}</b>.`)}</div>`, palpite };
+  return { html: `<div class="card">${fato("balanca", st.votoTrocou ? `Voto: <b>${Math.round(100 * p)}%</b> quiseram trocar: a <b>${REGRAS_TXT.prosperidade.nome}</b> vale nos anos 4 e 5.` : `Voto: <b>${Math.round(100 * p)}%</b> quiseram trocar. Continua a <b>${REGRAS_TXT.monopolio.nome}</b>.`)}</div>`, palpite };
 }
 
 // Acerto do palpite de quantos aceitam (pequena e grande)
@@ -303,6 +302,10 @@ function acertoPalpite(st, onde, p) {
 const textoEstrago = (e) => (!e ? "" : e.alvo === "mata" ? `a mata perdeu <b>${Math.round(e.pct)} ${Math.round(e.pct) === 1 ? "ponto" : "pontos"}</b>` : e.niveis ? `o bem público caiu <b>${e.niveis} ${e.niveis === 1 ? "nível" : "níveis"}</b>` : (e.pontos >= 0.5 ? `o bem público perdeu <b>${n0(e.pontos)} pontos de contribuição</b> do próximo nível` : "o bem público não tinha pontos a perder"));
 
 // Painéis de "Como ficou a vila", com a duração de cada um (somam o tempo total da tela).
+export function golpesPorSituacao(st) {
+  const confiaram = Object.keys(st.golpe);
+  return CONFIANCA.map((cid) => { const ids = confiaram.filter((id) => cartaAno4(st, id).id === cid); return { c: carta(cid), n: ids.length, g: ids.filter((id) => st.golpe[id]).length }; });
+}
 export function paineisResultado(st) {
   const fx = st.fechamento, H = st.historico;
   const giniPat = gini(fams(st).map((f) => patrimonio(f, st.publico) / f.membros.length));   // R14: por pessoa
@@ -387,14 +390,14 @@ export function paineisResultado(st) {
     const c = carta(st.cartas.pequena), n = st.ordem.length, p = st.pequena.n ? st.pequena.aceitaram / st.pequena.n : 0, fe = n ? st.pequena.aceitaram / n : 0, ok = agregadoOk(st.pequena.n);
     // R26: o "se todos aceitassem" no mesmo texto da carta (em pontos da mata cheia), sem uma mata que nenhuma tela mostrou; com menos de 5 respostas, nada que entregue a contagem
     // R36/R37: o % de cima é de quem respondeu; o estrago conta a turma inteira. A base vai num rodapé, não no texto corrido (no texto, estourava o painel)
-    const semResp = ok && st.pequena.aceitaram && st.pequena.n < n ? `<p class="rodape" style="margin:0">O estrago conta como recusa quem não respondeu.</p>` : "";
+    const semResp = ok && st.pequena.aceitaram && st.pequena.n < n ? `<p class="rodape" style="margin:0">Sem resposta, o jogo conta uma recusa.</p>` : "";
     const e = st.pequena.estrago, semPerda = e?.alvo === "publico" && !e.niveis && (e.pontos || 0) < 0.5, todos = st.pequena.aceitaram >= n;
-    const estrago = !ok ? "Com menos de 5 respostas, a proposta não valeu para ninguém: nem os pontos, nem o estrago."   // R35
+    const estrago = !ok ? "Com menos de 5 respostas, a proposta não valeu para ninguém: sem pontos pessoais ou mudança na vila."   // R35
       : !st.pequena.aceitaram ? "Ninguém aceitou: nada se perdeu."
-      : e?.alvo === "publico" && e.niveis ? `Somando os pequenos, o bem público perdeu <b>${n0(e.pontos)} pontos</b> (${Math.round(100 * fe)}% do estrago de uma grande) e, sem pontos de sobra, caiu ${e.niveis === 1 ? "1 nível" : `${e.niveis} níveis`}.`   // R29
-      : `Somando os pequenos, ${textoEstrago(e)}${e?.alvo === "publico" && !e.niveis && st.publico === 0 ? "." : `: ${Math.round(100 * fe)}% do estrago de uma grande.`}`;
+      : e?.alvo === "publico" && e.niveis ? `Somando os pequenos, o bem público perdeu <b>${n0(e.pontos)} pontos</b> (${Math.round(100 * fe)}% do efeito de uma grande) e, sem pontos de sobra, caiu ${e.niveis === 1 ? "1 nível" : `${e.niveis} níveis`}.`   // R29
+      : `Somando os pequenos, ${textoEstrago(e)}${e?.alvo === "publico" && !e.niveis && st.publico === 0 ? "." : `: ${Math.round(100 * fe)}% do efeito de uma grande.`}`;
     // R27/R28: sem o "se a turma inteira aceitasse" quando todos aceitaram ou quando não havia o que perder
-    const seTodos = todos || semPerda ? "" : ` Com a turma inteira, ${textoCarta({ ...c, x: "{seria}" }, "x", { rel: true, publico: st.publico + (e?.niveis || 0) })}.`;   // R30: o "% do estrago de uma grande" já veio na frase de cima
+    const seTodos = todos || semPerda ? "" : ` Com a turma inteira, ${textoCarta({ ...c, x: "{seria}" }, "x", { rel: true, publico: st.publico + (e?.niveis || 0) })}.`;   // R30: o "% do efeito de uma grande" já veio na frase de cima
     const longo = (estrago + seTodos).replace(/<[^>]+>/g, "").length > 190;   // R37: texto longo (bem público com nível) em letra um pouco menor
     paineis.push({ nome: c.titulo, carta: true, dur: extra, html: `<div class="grid" style="grid-template-columns:1fr 1fr;flex:1;min-height:0">
       <div class="card destaque col" style="justify-content:center;gap:.9cqw;min-height:0">
@@ -408,7 +411,7 @@ export function paineisResultado(st) {
     if (c.tipo === "confia") {
       const confiaram = Object.keys(st.golpe), honestos = confiaram.filter((id) => !st.golpe[id]).length;
       // R16: golpes por situação, com os números da própria turma (cada pessoa recebeu uma situação)
-      const porTipo = CONFIANCA.map((cid) => { const ids = confiaram.filter((id) => cartaAno4(st, id).id === cid); return { c: carta(cid), n: ids.length, g: ids.filter((id) => st.golpe[id]).length }; });
+      const porTipo = st.porTipo ?? golpesPorSituacao(st);
       const q = Object.values(st.quem).filter((v) => v >= 0), qc = contagem(q);   // R15: "prefiro não responder" fica de fora
       html = `<div class="grid" style="grid-template-columns:1fr 1fr;flex:1;min-height:0">
         <div class="card col" style="justify-content:center;gap:1cqw;min-height:0;overflow:hidden">
@@ -423,7 +426,7 @@ export function paineisResultado(st) {
       // R22: ao lado, a proposta pequena do ano 2 (as duas decisões de honestidade da turma, lado a lado)
       const pqOk = agregadoOk(st.pequena?.n || 0), pqP = pqOk ? pct(st.pequena.aceitaram, st.pequena.n) : null;
       html = `<div class="card destaque">${ico(c.icone, "xl")}<p class="enorme">${agregadoOk(nv) ? `${esc(c.titulo)}: <b>${pct(sim, nv)}%</b> ${c.tipo === "dado" ? 'disseram "acertei"' : "ficaram com os 3"}${acaso}.` : "Menos de 5 respostas: o total fica guardado."}</p></div>
-        ${agregadoOk(nv) && pqOk ? `<div class="card col fech-barras" style="gap:1cqw"><div><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span>Ano 2, proposta pequena: aceitaram</span><b class="mono">${pqP}%</b></div><div class="barra grande"><i style="width:${pqP}%"></i></div></div><div><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span>Ano 4, ${esc(c.titulo.toLowerCase())}: ${c.tipo === "dado" ? 'disseram "acertei"' : "ficaram com os 3"}</span><b class="mono">${pct(sim, nv)}%</b></div><div class="barra grande"><i style="width:${pct(sim, nv)}%"></i></div></div><p class="rodape">${c.tipo === "dado" ? "No dado, cerca de 17% acertariam por acaso." : "Aqui, ninguém conferia."} Cada resposta foi secreta.</p></div>` : ""}`;
+        ${agregadoOk(nv) && pqOk ? `<div class="card col fech-barras" style="gap:1cqw"><div><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span>Ano 2, proposta pequena: aceitaram</span><b class="mono">${pqP}%</b></div><div class="barra grande"><i style="width:${pqP}%"></i></div></div><div><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span>Ano 4, ${esc(c.titulo.toLowerCase())}: ${c.tipo === "dado" ? 'disseram "acertei"' : "ficaram com os 3"}</span><b class="mono">${pct(sim, nv)}%</b></div><div class="barra grande"><i style="width:${pct(sim, nv)}%"></i></div></div><p class="rodape">${c.tipo === "dado" ? "No dado, cerca de 17% acertariam por acaso." : "Aqui, ninguém conferia."} O telão mostra apenas os totais.</p></div>` : ""}`;
     }
     paineis.push({ nome: c.grupo === "confianca" ? "Confiança" : c.titulo, carta: true, dur: extra, html });
   }
@@ -431,11 +434,10 @@ export function paineisResultado(st) {
     // R14: a grande foi revelada antes das decisões (bannerGrande); aqui, a recapitulação ao lado da pequena
     const c = carta(st.cartas.grande), vs = Object.values(st.alvara.votos), ok = agregadoOk(vs.length), p = vs.length ? vs.filter(Boolean).length / vs.length : 0;
     const pq = st.pequena.n ? st.pequena.aceitaram / st.pequena.n : null;   // R16: mesma base (quem respondeu)
-    paineis.push({ nome: c.titulo, carta: true, dur: extra, html: `<div class="card col" style="flex:1;justify-content:center;gap:.9cqw">${carimbo("Corrupção", "", `grande-${st.seed}`)}
-      ${fato(c.icone, esc(textoCarta(c, st.alvara.aceito ? "aceito" : "recusado", { ...st.alvara.antes, teto: st.teto, perdido: st.alvara.estrago?.pontos })), st.alvara.aceito ? "mal" : "bom")}
+    paineis.push({ nome: c.titulo, carta: true, dur: extra, html: `<div class="card col" style="flex:1;justify-content:center;gap:.9cqw">
+      ${fato(c.icone, esc(textoCarta(c, st.alvara.aceito ? "aceito" : "recusado", { ...st.alvara.antes, teto: st.teto, perdido: st.alvara.estrago?.pontos })))}
       ${ok && !(pq != null && agregadoOk(st.pequena.n)) ? fato("ideia", `<b>${Math.round(100 * p)}%</b> aceitariam os 8 pontos ${esc(c.de)}.`) : ""}
       ${pq != null && agregadoOk(st.pequena.n) && ok ? fato("balanca", `Na proposta pequena do ano 2, <b>${Math.round(100 * pq)}%</b> aceitaram; na grande, <b>${Math.round(100 * p)}%</b> aceitariam.`) : ""}
-      ${linhaFalasGrande(st)}
       ${ok ? acertoPalpite(st, "alvara", p) : ""}<p class="rodape">Na pequena, cada um decidiu por si; na grande, uma só pessoa sorteada tinha o poder, e ela nunca aparece.</p></div>` });
   }
 
@@ -460,33 +462,15 @@ export function paineisResultado(st) {
 }
 
 
-// Ética: a faixa de conceitos técnicos do momento (termo · autor), com a lembrança do glossário no celular
-function faixaConceitos(ids, extra = "") {
-  const vs = ids.map(verbete).filter(Boolean);
-  if (!vs.length) return "";
-  return `<div class="conceitos"><span class="conc-rot">${ico("glossario")}Conceitos</span>${vs.map((v) => `<span class="chip conceito" style="--c:${CATEGORIAS[v.cat]?.cor || "#a78bfa"}"><b>${esc(v.termo)}</b>${v.autor && !/\d/.test(v.autor) ? ` · ${esc(v.autor)}` : ""}</span>`).join("")}<span class="conc-fim">${extra || "no glossário do celular"}</span></div>`;
-}
-// Ética: o conceito de cada painel do "Como ficou a vila"
-function conceitoPainel(st, nome) {
-  const c4 = st.cartas ? carta(st.cartas.ano4) : null;
-  if (nome === "A vila") return st.ano >= 2 ? "tragedia" : "bem-comum";
-  if (nome === "Mercado") return "justica-distributiva";
-  if (nome === "O dinheiro") return st.ano >= 3 ? (st.regra === "prosperidade" ? "diferenca" : "justica-distributiva") : "juizo-fato";
-  if (nome === "A desigualdade") return st.ano >= 3 ? "justica-distributiva" : "veu";
-  if (st.cartas && nome === carta(st.cartas.pequena).titulo) return "universalizacao";
-  if (st.cartas && nome === carta(st.cartas.grande).titulo) return "consequencialismo";
-  if (c4 && (nome === c4.titulo || nome === "Uma questão de confiança")) return c4.grupo === "confianca" ? "confianca" : "veracidade";
-  return null;
-}
 // Ética: o Momento do Lazer no telão (a atividade da partida, o relógio de 90 s, a regra do bônus e quantos já terminaram)
 function telaoLazer(st) {
   const mem = st.lazer?.tipo === "memoria", res = Object.values(st.lazer?.res || {}), fim = res.filter((x) => x.fim).length, n = st.ordem.length;
   const chegaram = res.filter((x) => x.pontos >= ALVO_LAZER).length, bonus = Math.min(n, Math.round(res.reduce((t, x) => t + Math.min(1, x.pontos / ALVO_LAZER), 0)));
   return topo(st, "Momento do Lazer") + `<div class="lado"><div class="col" style="min-height:0;gap:1cqw">
-    <div class="card destaque">${ico(mem ? "lazer-memoria" : "lazer-genius", "xl")}<p class="enorme" style="margin:0;font-size:2.6cqw">${mem ? "Jogo da memória: 12 pares de termo e pista, com os verbetes que a vila já abriu." : "Acerte a sequência: 8 cores fixas, uma por categoria do glossário; o termo dentro de cada uma muda a cada rodada."}</p></div>
-    <div class="card"><p class="big" style="margin:0">Quem chega a <b>${ALVO_LAZER} ${mem ? "pares" : "rodadas"}</b> dá <b>1 ponto ao bem público</b> (menos, proporcional): o conhecimento como bem comum.</p></div>
-    <p class="rodape" style="margin:0">Desde a Idade Média, o trabalho virou virtude e o ócio, vício: daí a dificuldade de aceitar o lazer. Aqui, ele também ensina.</p></div>
-    <div class="col centro">${cronometro(st, "Cada um no seu celular", SEG_LAZER)}<p class="big" style="text-align:center;margin:0"><b class="mono">${fim}</b> de ${n} terminaram${agregadoOk(res.length) ? ` · <b class="mono">${chegaram}</b> já chegaram a ${ALVO_LAZER}` : ""}</p><p class="enorme" style="text-align:center;margin:0">${ico("economia")} +${bonus} para o bem público</p></div></div>${faixaConceitos(CONCEITOS_DO_MOMENTO.lazer, "e todos os verbetes já abertos")}`;
+    <div class="card destaque">${ico(mem ? "lazer-memoria" : "lazer-genius", "xl")}<p class="enorme" style="margin:0;font-size:2.6cqw">${mem ? "Jogo da memória: 12 pares de termo e pista, com os termos da vila." : "Acerte a sequência: 8 cores fixas, uma por categoria do glossário; o termo dentro de cada uma muda a cada rodada."}</p></div>
+    <div class="card"><p class="big" style="margin:0">Quem chega a <b>${ALVO_LAZER} ${mem ? "pares" : "rodadas"}</b> dá <b>1 ponto ao bem público</b> (menos, proporcional).</p></div>
+    <p class="rodape" style="margin:0">Cada pessoa joga no próprio celular. Os termos estão no glossário da vila.</p></div>
+    <div class="col centro">${cronometro(st, "Cada um no seu celular", SEG_LAZER)}<p class="big" style="text-align:center;margin:0"><b class="mono">${fim}</b> de ${n} terminaram${agregadoOk(res.length) ? ` · <b class="mono">${chegaram}</b> já chegaram a ${ALVO_LAZER}` : ""}</p><p class="enorme" style="text-align:center;margin:0">${ico("economia")} +${bonus} para o bem público</p></div></div>`;
 }
 function telaoResultado(st) {
   return topo(st, `Como ficou a vila no ano ${st.ano}`) + sequencia(st, paineisResultado(st));
@@ -494,9 +478,13 @@ function telaoResultado(st) {
 
 // Cinco perguntas encadeadas, uma por tema, montadas com os dados da própria turma; R14: cada uma puxa a anterior.
 const TEMAS = ["Aluguel", "Voto", "Mata", "Honestidade", "Profissão"];
-// Ética: os conceitos técnicos de cada pergunta do fechamento (e, na última, os do "o que te guiou")
-const CONCEITOS_FECHAMENTO = [["justica-distributiva", "diferenca"], ["contrato", "constituinte"], ["tragedia", "consequencialismo"], ["universalizacao", "justo-meio"], ["deontologia", "codigo-confef", "alma"]];
-const ARTIGO = { monopolio: "o Monopólio", prosperidade: "a Prosperidade" };
+// Ética: conceitos para cada pergunta coletiva.
+const CONCEITOS_FECHAMENTO = [["justica-distributiva", "diferenca"], ["contrato", "constituinte"], ["tragedia", "consequencialismo"], ["universalizacao", "justo-meio"], ["deontologia", "codigo-confef"]];
+const ARTIGO = { monopolio: "a Regra A", prosperidade: "a Regra B" };
+export function variacaoPropostas(st) {
+  const ambos = Object.keys(st.alvara?.votos || {}).filter((id) => st.pequena?.votos?.[id] != null), mP = ambos.filter((id) => st.pequena.votos[id] && !st.alvara.votos[id]).length, mG = ambos.filter((id) => !st.pequena.votos[id] && st.alvara.votos[id]).length;
+  return mP + mG > 0 && Math.abs(mP - mG) <= 2 * Math.sqrt(mP + mG) + 1e-9;
+}
 function perguntasFechamento(st) {
   const H = st.historico, g = (k) => H[k]?.gini ?? 0, gr = (k) => H[k]?.giniRenda ?? 0;
   const subiu = H.length >= 3 && (gr(2) > gr(1) + 0.01 || g(2) > g(1) + 0.005);
@@ -515,7 +503,7 @@ function perguntasFechamento(st) {
   const pqPoucos = false, juntaMata = false, juntaPub = false;
   const pubGrande = st.alvara?.aceito && st.alvara?.estrago?.alvo === "publico" ? Math.round(st.alvara.estrago.pontos || 0) : 0, pubVisto = juntaPub ? pubGrande : pub;
   const tirou = juntaMata ? `As cargas e as propostas aceitas tiraram ${cargas + prop}` : `As cargas tiraram ${cargas}${prop ? `, as propostas aceitas, ${prop}` : ""}`;
-  const origem = `em pontos da mata cheia, ela foi de ${ini} para ${fim.toLocaleString("pt-BR")}. ${tirou}; a natureza e o replantio devolveram ${voltou.toLocaleString("pt-BR")}.` + (juntaPub ? (pubGrande ? ` E a proposta grande tirou ${pubGrande} pontos do bem público (um nível = ${PONTOS_NIVEL * nfam}); o que a pequena tirou fica guardado, porque ela teve menos de 5 respostas.` : " O que a proposta pequena tirou do bem público fica guardado, porque ela teve menos de 5 respostas.") : pub ? ` E as propostas tiraram ${pub} pontos do bem público (um nível = ${PONTOS_NIVEL * nfam}).` : "");
+  const origem = `A mata foi de ${ini} para ${fim.toLocaleString("pt-BR")} pontos de um total de 100. ${tirou}. A natureza e o replantio devolveram ${voltou.toLocaleString("pt-BR")}.` + (juntaPub ? (pubGrande ? ` E a proposta grande tirou ${pubGrande} pontos do bem público (um nível = ${PONTOS_NIVEL * nfam}); o que a pequena tirou fica guardado, porque ela teve menos de 5 respostas.` : " O que a proposta pequena tirou do bem público fica guardado, porque ela teve menos de 5 respostas.") : pub ? ` E as propostas tiraram ${pub} pontos do bem público (um nível = ${PONTOS_NIVEL * nfam}).` : "");
   const vs = Object.values(st.alvara?.votos || {}), n = st.ordem.length;
   // R16: as duas porcentagens sobre quem respondeu; o estrago da pequena sobre a turma inteira
   const pq = agregadoOk(st.pequena?.n || 0) ? pct(st.pequena.aceitaram, st.pequena.n) : null, pg = agregadoOk(vs.length) ? pct(vs.filter(Boolean).length, vs.length) : null;
@@ -524,24 +512,23 @@ function perguntasFechamento(st) {
   const nP = st.pequena?.n || 0, nG = vs.length, quase = pq != null && pg != null && (Math.abs(pq - pg) < 5 || Math.abs(st.pequena.aceitaram / nP - vs.filter(Boolean).length / nG) <= 1 / Math.min(nP, nG) + 1e-9);
   // R31: a diferença entre a pequena e a grande, com as mesmas pessoas: só vale como diferença quando quem mudou de lado num sentido
   // passa de duas vezes o erro do acaso (as falas já tinham esse cuidado; 7 de 19 contra 9 de 19 virava "por que mais gente toparia a grande?")
-  const ambos = Object.keys(st.alvara?.votos || {}).filter((id) => st.pequena?.votos?.[id] != null), mP = ambos.filter((id) => st.pequena.votos[id] && !st.alvara.votos[id]).length, mG = ambos.filter((id) => !st.pequena.votos[id] && st.alvara.votos[id]).length;
-  const acasoPG = !quase && mP + mG > 0 && Math.abs(mP - mG) <= 2 * Math.sqrt(mP + mG) + 1e-9;
+  const acasoPG = !quase && (st.variacao ?? variacaoPropostas(st));
   const semNivel = st.pequena?.estrago?.alvo === "publico" && !st.pequena.estrago.niveis && (st.pequena.estrago.pontos || 0) < PONTOS_NIVEL * Object.keys(st.fams).length * (fe / 100) - 0.5;   // R26: o estrago foi só o que a vila juntava
   // Ética: cada pergunta começa pelo nome técnico do que está em discussão
   const q = [
-    H.length >= 3 ? (subiu ? (pouco ? "Quando o aluguel entrou (ano 3), a desigualdade subiu pouco. Quem ganhou com isso, e o que segurou o resto?" : "Quando o aluguel entrou (ano 3), a desigualdade subiu. Quem ganhou com isso, e sem fazer o quê?") : "Quando o aluguel entrou (ano 3), a desigualdade não subiu. O que segurou?") : "A desigualdade entre as famílias cresceu ou caiu? Por quê?",
-    `Com o aluguel mordendo, a vila ${st.votoTrocou ? "trocou para a Prosperidade" : "ficou no Monopólio"}. Vocês votaram pelo interesse individual (o bolso), pelo bem comum (a vila) ou pela meta de cada regra?`,
-    `Bolso ou vila também na mata: ${origem} ${st.colapsouAlguma ? (st.colapsou ? "Ela colapsou e não voltou." : mataMin < COLAPSO ? "Ela colapsou e voltou." : "Uma proposta a derrubou abaixo de 30% no meio do ano, e ela voltou.") : `O pior ano chegou a ${pctL(mataMin)}.`} ${fim < ini || st.colapsouAlguma || pubVisto ? "Quem pagou a conta?" : "O que segurou a mata?"}`,   // R33: com a mata subindo sem estrago, "quem pagou a conta?" não cabia
+    H.length >= 3 ? (subiu ? (pouco ? "Quando o aluguel entrou (ano 3), a desigualdade subiu pouco. Quem ganhou com isso, e o que segurou o resto?" : "Quando o aluguel entrou (ano 3), a desigualdade subiu. Que papel tiveram os lotes recebidos no sorteio?") : "Quando o aluguel entrou (ano 3), a desigualdade não subiu. O que segurou?") : "A desigualdade entre as famílias cresceu ou caiu? Por quê?",
+    `A vila seguiu a ${REGRAS_TXT[st.regra].nome}. Que critério de justiça distingue a Regra A (Monopólio) da Regra B (Prosperidade)? Quem arca com os custos?`,
+    `${origem} ${st.colapsouAlguma ? (st.colapsou ? "Ela colapsou e não voltou." : mataMin < COLAPSO ? "Ela colapsou e voltou." : "Uma proposta a derrubou abaixo de 30% no meio do ano, e ela voltou.") : `O pior ano chegou a ${pctL(mataMin)}.`} ${fim < ini || st.colapsouAlguma || pubVisto ? "Quem pagou a conta?" : "O que segurou a mata?"}`,   // R33: com a mata subindo sem estrago, "quem pagou a conta?" não cabia
     pq != null && pg != null
       ? (quase
-        ? `Na pequena, ${pq}% aceitaram${semNivel || !fe ? "" : ` (${fe}% do estrago de uma grande)`}; na grande, ${pg}% aceitariam: ${pq === pg ? "o mesmo. Por que o tamanho da proposta não mudou a resposta?" : Math.abs(pq - pg) < 5 ? "quase o mesmo. Por que o tamanho da proposta quase não mudou a resposta?" : "a diferença é de uma pessoa ou menos, o que não conta como mudança. O tamanho da proposta muda a resposta?"}`   // R36: 100% contra 83% com 5 respostas não é "quase o mesmo"
+        ? `Na pequena, ${pq}% aceitaram${semNivel || !fe ? "" : ` (${fe}% do efeito de uma grande)`}; na grande, ${pg}% aceitariam: ${pq === pg ? "o mesmo. Por que o tamanho da proposta não mudou a resposta?" : Math.abs(pq - pg) < 5 ? "quase o mesmo. Por que o tamanho da proposta quase não mudou a resposta?" : "a diferença é de uma pessoa ou menos, o que não conta como mudança. O tamanho da proposta muda a resposta?"}`   // R36: 100% contra 83% com 5 respostas não é "quase o mesmo"
         : acasoPG
-        ? `Na pequena, ${pq}% aceitaram${semNivel || !fe ? "" : ` (${fe}% do estrago de uma grande)`}; na grande, ${pg}% aceitariam: diferença do tamanho que o acaso dá. O tamanho da proposta muda a resposta?`
+        ? `Na pequena, ${pq}% aceitaram${semNivel || !fe ? "" : ` (${fe}% do efeito de uma grande)`}; na grande, ${pg}% aceitariam: diferença do tamanho que o acaso dá. O tamanho da proposta muda a resposta?`
         : pq < pg
-          ? `Na pequena, ${pq}% aceitaram${semNivel || !fe ? "" : ` (${fe}% do estrago de uma grande)`}. Na grande, em que uma pessoa só decidiria, ${pg}% aceitariam. Por que mais gente toparia a grande?`
-          : `Na pequena, ${pq}% aceitaram${semNivel ? "" : fe >= 100 ? " (todos: o estrago inteiro de uma grande)" : ` (${fe}% do estrago de uma grande; se todos aceitassem, seria o estrago inteiro)`}. Na grande, ${pg}% aceitariam. Por que a pequena parece menos grave?`)
+          ? `Na pequena, ${pq}% aceitaram${semNivel || !fe ? "" : ` (${fe}% do efeito de uma grande)`}. Na grande, em que uma pessoa só decidiria, ${pg}% aceitariam. Por que mais gente toparia a grande?`
+          : `Na pequena, ${pq}% aceitaram${semNivel ? "" : fe >= 100 ? " (todos: o estrago inteiro de uma grande)" : ` (${fe}% do efeito de uma grande; se todos aceitassem, seria o estrago inteiro)`}. Na grande, ${pg}% aceitariam. Por que a pequena parece menos grave?`)
       : "Das propostas: na pequena, cada um decidiu por si; na grande, uma pessoa tinha o poder. Qual pareceu mais grave, e por quê?",
-    "Fora da vila: na profissão de vocês (e no Código de Ética do CONFEF), onde estão a \"mata comum\" e as propostas pequenas?",
+    "Quem deveria decidir o uso desse horário? Que critério a equipe poderia justificar aos dois grupos?",
   ];
   return q;   // Ética: os nomes técnicos de cada pergunta vão na faixa de conceitos, embaixo (no texto, estouravam o cartão)
 }
@@ -555,13 +542,6 @@ function motivosMeta(o) {
   return m.length ? m : [regra];
 }
 
-// R34: as duas falas da grande, numa linha (só quando aparecem, pelas mesmas regras da pequena)
-function linhaFalasGrande(st) {
-  const F = falasGrande(st);
-  if (!F.ok) return "";   // as regras de quando as falas aparecem já foram ditas no painel da pequena
-  return `<p class="rodape" style="margin:0">Na grande, com “presente em troca de”, ${pct(F.P.a, F.P.n)}% aceitariam; às claras, ${pct(F.C.a, F.C.n)}%: ${F.igual ? "o mesmo" : F.acaso ? "diferença do tamanho que o acaso dá" : "pista, não prova, de que a palavra pesou"}.</p>`;
-}
-
 // R33: a grande aceita só "já conta" na barra quando tirou alguma coisa (no nível 0 sem pontos, nada se perdeu)
 const estragoReal = (e) => !!e && (e.alvo === "mata" ? (e.mata || 0) > 0.5 : (e.pontos || 0) > 0.5);
 
@@ -569,47 +549,44 @@ const estragoReal = (e) => !!e && (e.alvo === "mata" ? (e.mata || 0) > 0.5 : (e.
 function teoria(st, k) {
   // R18: a referência do ano 4 conforme a carta que a turma jogou
   // R30: só quando a carta do ano 4 aparece na linha de apoio (com as duas falas, ela sai da pergunta 4)
-  const t4 = k === 3 && st.cartas && !st.semTroco && !falasPequena(st).ok && agregadoOk(Object.values(st.mente || {}).length) ? carta(st.cartas.ano4).tipo : null;
+  const t4 = k === 3 && st.cartas && !st.semTroco && !falasPequena(st).ok && !falasGrande(st).ok && agregadoOk(Object.values(st.mente || {}).length) ? carta(st.cartas.ano4).tipo : null;
   const ref4 = { dado: "; Jiang (2013): jogo da mente", honesto: "; Cohn e colegas (2019): carteiras perdidas", confia: "; Berg e colegas (1995): jogo da confiança" }[t4] || "";
   return ["Henry George: o valor da terra vem da comunidade; quem só tem o lote recebe sem fazer.",
-    "Lizzie Magie (1904): o Jogo do Proprietário, avô do Banco Imobiliário, já tinha estas duas regras.",
+    "Justiça distributiva. Como repartir recursos, custos e oportunidades?",
     "Elinor Ostrom: comunidades cuidam do comum quando fazem regras e conversam.",
     `Abbink e colegas (2002 e 2006): propina e a palavra${ref4}.`,
-    "Elinor Ostrom (pescas, pastos, canais): o comum também está em postos, praças e clubes."][k] || "";
+    "Mário César Nascimento, Entre o impulso e a escolha. Liberdade e responsabilidade."][k] || "";
 }
 
 // Ligação de cada pergunta com a anterior e com o resto da partida (uma linha embaixo da pergunta)
 function apoioPergunta(st, k) {
   const o = st.outra;
-  if (k === 0) return "Primeiro 1 minuto em dupla; depois, a turma.";
+  if (k === 0) return "Um minuto de reflexão pessoal opcional. Depois, discutam os dados da vila sem identificar escolhas individuais.";
   if (k === 1 && o) {
     const final = Array.isArray(st.historico) ? st.historico.find(h => h?.ano === 5) : null;
     if (!Number.isFinite(final?.gini) || !Number.isFinite(o.gini) || !Number.isFinite(o.pp) || typeof o.meta !== "boolean") return "Sem dados comparáveis para repetir a simulação com a outra regra.";
-    return `Cenário simulado: ${ARTIGO[o.regra]} nos anos 4 e 5. O modelo repete as propostas e os lances. Gini final: ${v2(final.gini)} na partida → ${v2(o.gini)} no cenário; meta ${o.meta ? "batida" : `não batida (${motivosMeta(o).join("; e ")})`}. A turma poderia decidir diferente.`;
+    return `Simulação com ${ARTIGO[o.regra]} nos anos 4 e 5, repetindo propostas e lances. Gini de ${v2(final.gini)} na partida e ${v2(o.gini)} na simulação. Meta ${o.meta ? "atingida" : `não atingida (${motivosMeta(o).join(" e ")})`}. A turma poderia decidir de outro modo.`;
   }
-  if (k === 4) {
-    const fin = Object.values(st.final), mot = contagem(fin.map((x) => x.motivo)), nM = MOTIVOS.reduce((a, m) => a + (mot[m] || 0), 0);
-    const top = MOTIVOS.slice().sort((a, b) => (mot[b] || 0) - (mot[a] || 0)).slice(0, 2);
-    return "Por exemplo: a agenda do posto, a praça onde se treina, a verba do clube. Quem ganha com elas sem fazer nada, e quem cuida delas?" + (agregadoOk(nM) ? ` Na turma, o que mais pesou: ${top.map((m) => `${m.toLowerCase()} (${pct(mot[m] || 0, nM)}%)`).join(" e ")}.` : "");
-  }
+  if (k === 4) return "Quem tem menos condições de ser ouvido? Que alternativas cabem nas regras do espaço?";
   // R28: na pergunta 4, as duas falas da pequena (cada uma com 5 ou mais respostas) puxam a discussão
-  const F = k === 3 ? falasPequena(st) : null, falas = F?.ok ? `Na pequena, com “presente em troca de”, ${pctFala(F.P).txt} aceitaram; às claras, ${pctFala(F.C).txt}${F.igual ? ", o mesmo" : F.acaso ? ", diferença do tamanho que o acaso dá" : ", pista (não prova) de que a palavra pesou"}. A palavra muda decisões? ` : "";
-  // R29: a grande veio depois do carimbo do ano 2, e a pergunta 4 diz isso; com as falas, a carta do ano 4 sai desta linha (três assuntos em 1,5 min era demais)
-  // R32: na madeira sem nota, o carimbo do ano 2 foi "Sonegação", não "Corrupção"
-  const aviso = k === 3 && st.cartas ? (carta(st.cartas.pequena).carimbo ? `A grande veio depois do carimbo “${carta(st.cartas.pequena).carimbo}” do ano 2: a turma já tinha visto um carimbo. ` : "A grande veio depois do carimbo do ano 2: a turma já sabia o nome. ") : "";
-  if (k === 3 && (F?.ok || !(st.cartas && !st.semTroco))) return (aviso + falas).trim();
+  const F = k === 3 ? falasPequena(st) : null, G = k === 3 ? falasGrande(st) : null;
+  const mostrar = (rot, grupo) => grupo?.ok
+    ? `${rot} com “presente em troca de” ${pctFala(grupo.P).txt}, com “cobra” ou “oferece” ${pctFala(grupo.C).txt}. ` : "";
+  const falas = mostrar("Pequena", F) + mostrar("Grande", G) + (F?.ok || G?.ok ? "O texto pode influir. Esses totais não provam a causa." : "");
+  const aviso = k === 3 ? "A classificação descreve a proposta. " : "";
+  if (k === 3 && (F?.ok || G?.ok || !(st.cartas && !st.semTroco))) return (aviso + falas).trim();
   if (k === 3 && st.cartas && !st.semTroco) {
     const c = carta(st.cartas.ano4), vals = Object.values(st.mente);
     if (agregadoOk(vals.length)) return aviso + falas + (c.tipo === "confia" ? `E no ano 4 (confiança): ${pct(vals.filter(Boolean).length, vals.length)}% confiaram, e a chance de golpe era a mesma em todas as situações.` : c.tipo === "dado" ? `E no ano 4 (${c.titulo}): ${pct(vals.filter(Boolean).length, vals.length)}% disseram "acertei"; por acaso, seriam cerca de 17%. Ninguém sabe quem acertou de verdade.` : `E no ano 4 (${c.titulo}): ${pct(vals.filter(Boolean).length, vals.length)}% ficaram com o que não era seu, sem ninguém para conferir.`);   // R17: no dado, quem acertou por acaso não é desonesto
-    return (aviso + falas).trim();   // R30: o aviso do carimbo também quando uma fala teve menos de 5 e a carta do ano 4 entra
+    return (aviso + falas).trim();
   }
   return "";
 }
 
 // R28: as duas falas da proposta pequena ("presente em troca de" e às claras), por quem respondeu; cada fala só com 5 ou mais respostas
-export function falasPequena(st) { return falasDe(st, st.pequena?.votos || {}); }
+export function falasPequena(st) { return st.falasPequena ?? falasDe(st, st.pequena?.votos || {}); }
 // R34: a grande também tem as duas falas, com as mesmas regras (10 ou mais em cada uma, as duas entre 10% e 90%)
-export function falasGrande(st) { return falasDe(st, st.alvara?.votos || {}); }
+export function falasGrande(st) { return st.falasGrande ?? falasDe(st, st.alvara?.votos || {}); }
 function falasDe(st, votos) {
   const ids = Object.keys(votos), conta = (f) => { const xs = ids.filter((id) => falaDe(st, id) === f); return { n: xs.length, a: xs.filter((id) => votos[id]).length }; };
   // R33: cada fala só aparece com 10 ou mais respostas e com as duas longe dos extremos (entre 10% e 90%, sem incluir): com uma fala
@@ -632,30 +609,25 @@ const carimbo = (txt = "Corrupção", cls = "", chave = "") => {
   if (chave) carimbados.add(chave);
   return `<div class="carimbo${cls ? ` ${cls}` : ""}${parado ? " parado" : ""}">${esc(txt)}</div>`;
 };
-function barrasFalas(F, grande = false) {
-  return `<div class="col falas-barras">${[["“Presente em troca de”", F.P], ["Às claras (“cobra”, “oferece”)", F.C]].map(([rot, x]) => `<div><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>${rot}</b><b class="mono">${pctFala(x).txt}</b></div><div class="barra ${grande ? "grande" : ""}"><i style="width:${pctFala(x).w}%;background:#f87171"></i></div></div>`).join("")}</div>`;
-}
+// A formulação sorteada só é discutida depois de todas as decisões.
 function painelFalas(st) {
-  const F = falasPequena(st), c = carta(st.cartas.pequena);
-  return `<div class="card col" style="justify-content:safe center;gap:1cqw;min-height:0">${carimbo(c.carimbo || "Corrupção", "md", `pequena-${st.seed}`)}
-    <p class="big" style="margin:0;font-size:2.15cqw">Metade leu <b>“presente em troca de”</b>; metade, às claras. Mesmos pontos, mesmo estrago: o carimbo é da proposta, não de quem aceitou.</p>
-    ${F.ok ? `${barrasFalas(F, true)}<p class="rodape" style="margin:0">${F.igual ? "Mesmo resultado nas duas falas. Fora do jogo, a palavra muda decisões?" : F.acaso ? "Com tão poucas pessoas, diferença assim é comum por acaso. A palavra muda decisões?" : "Diferença maior que a do acaso, mas é pista, não prova. A palavra mudou a decisão?"}</p>` : `<p class="rodape" style="margin:0">A comparação das duas falas aparece com 10 ou mais respostas em cada uma e nenhuma perto de todos ou de ninguém, para não entregar respostas.</p>`}</div>`;
+  const c = carta(st.cartas.pequena);
+  return `<div class="card col" style="justify-content:safe center;gap:1cqw;min-height:0">
+    <b class="big">${esc(c.titulo)}</b>
+    <p class="big" style="margin:0">O efeito na vila entra ${c.alvo === "mata" ? "no saldo da mata" : "na conta do bem público"}. Os pontos pessoais ficam fora do caixa da família.</p>
+    <p class="rodape">Confira o seu resultado individual no celular, junto ao extrato deste ano.</p></div>`;
 }
 
-// R16: na pergunta 4, as duas propostas lado a lado (mesma base: quem respondeu); na 5, o que guiou a turma
+// Na pergunta 4, as propostas lado a lado. Na quinta, o caso profissional.
 function barrasPropostas(st) {
   const vs = Object.values(st.alvara?.votos || {});
   if (!agregadoOk(st.pequena?.n || 0) || !agregadoOk(vs.length)) return `<p class="rodape">Menos de 5 respostas numa das propostas: os totais ficam guardados.</p>`;
   const linhas = [["Pequena, cada um por si", st.pequena.aceitaram, st.pequena.n], ["Grande, uma pessoa sorteada", vs.filter(Boolean).length, vs.length]];
   return `<div class="col fech-barras fino" style="gap:.5cqw">${linhas.map(([rot, a, n]) => `<div><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>${rot}</b><b class="mono">${pct(a, n)}%</b></div><div class="barra grande"><i style="width:${pct(a, n)}%"></i></div></div>`).join("")}<p class="rodape" style="margin:0">De quem respondeu: ${linhas[0][1]} de ${linhas[0][2]} e ${linhas[1][1]} de ${linhas[1][2]}.</p></div>`;   // R28: as contagens na mesma linha, para caber o carimbo
 }
-function guiouTurma(st) {
-  const fin = Object.values(st.final);
-  const guias = contagem(fin.map((x) => x.guia));
-  const nG = GUIAS.reduce((a, g) => a + (guias[g] || 0), 0);
-  if (!agregadoOk(nG)) return `<p class="rodape">O que guiou a turma aparece com 5 ou mais respostas válidas.</p>`;
-  // R22: barras com porcentagem (antes, contagens soltas em letra pequena)
-  return `<div class="col fech-barras" style="gap:.7cqw"><b>O que guiou a turma (Platão e Hume)</b>${GUIAS.map((g) => `<div class="barra-rot" style="grid-template-columns:11cqw 1fr 6cqw;font-size:2cqw"><span>${g}</span><div class="barra"><i style="width:${pct(guias[g] || 0, nG)}%"></i></div><b class="mono">${pct(guias[g] || 0, nG)}%</b></div>`).join("")}<p class="rodape" style="margin:0">Base: ${nG} respostas válidas.</p></div>`;   // R22: "o que mais pesou" fica ao lado, embaixo da pergunta 5
+function cenarioProfissional() {
+  return `<div class="col fech-barras" style="gap:.7cqw"><b>Complexo Esportivo do Bairro</b>
+    <p style="margin:0;font-size:1.95cqw">A equipe de competição e o projeto gratuito do bairro disputam o último horário da quadra.</p></div>`;
 }
 
 // O desfecho coletivo é o mesmo no telão e no celular; não inclui dados privados.
@@ -729,15 +701,15 @@ function telaoFechamento(st) {
     "Que informação ajudaria a comparar as duas regras neste jogo?",
     "Que registro permitiria distinguir o quanto saiu da mata do quanto voltou?",
     "O que mudava entre as duas propostas? Que evidência ajudaria a comparar as respostas?",
-    "Fora da vila, que recurso comum da sua profissão você acompanharia e por quê?"
+    "Que critérios de acesso ao espaço esportivo a equipe poderia justificar?"
   ];
   const apoio = apoioPergunta(st, k), tam = qs[k].length + apoio.length, longa = tam > 170;
   return topo(st, "Fechamento", CONCEITOS_FECHAMENTO[k] || []) + `<div class="grid" style="grid-template-columns:1fr 1.25fr;flex:1;min-height:0">
     <div class="card col" style="min-height:0;gap:.7cqw;overflow:hidden"><h2 class="row" style="color:var(${st.vitoria === true ? "--ok" : "--warn"})">${ico(st.vitoria === true ? "trofeu" : "meta", "g")}${balan.resultado}</h2>
       <p class="rodape" style="margin:0">${balan.encerramento} ${balan.meta} ${balan.mata}</p>
-      ${k === 3 ? `<div class="col" style="gap:.6cqw;align-items:flex-start">${st.cartas && carta(st.cartas.pequena).carimbo ? carimbo(`${carta(st.cartas.pequena).carimbo} e corrupção`, "pq longo", `q4-${st.seed}`) : `${carimbo("Corrupção", "pq", `q4-${st.seed}`)}<span class="big" style="margin:0">as duas propostas</span>`}</div>` : k < 3 ? `<p class="rodape" style="margin:0">${serie.evidencia}</p>` : ""}
-      <div class="linha-media">${k === 3 ? barrasPropostas(st) : k === 4 ? guiouTurma(st) : serie.grafico}</div><p class="rodape teoria">De onde vem: ${esc(teoria(st, k))}</p></div>
+      ${k === 3 ? `<div class="col" style="gap:.6cqw;align-items:flex-start">${st.cartas && carta(st.cartas.pequena).carimbo ? carimbo(`${carta(st.cartas.pequena).carimbo} e corrupção`, "pq longo", `q4-${st.seed}`) : `${carimbo("Corrupção", "pq", `q4-${st.seed}`)}<span class="rodape" style="margin:0">as duas propostas</span>`}</div>` : k < 3 ? `<p class="rodape" style="margin:0">${serie.evidencia}</p>` : ""}
+      <div class="linha-media">${k === 3 ? barrasPropostas(st) : k === 4 ? cenarioProfissional() : serie.grafico}</div><p class="rodape teoria">De onde vem: ${esc(teoria(st, k))}</p></div>
     <div class="col" style="min-height:0"><div class="card pergunta" style="flex:1;min-height:0;overflow:hidden"><div class="temas">${TEMAS.map((t, i) => `<span class="${i === k ? "agora" : i < k ? "feito" : ""}">${t}</span>`).join("")}</div>
-      <p class="pergunta-txt ${tam > 250 ? "longa longa2" : longa ? "longa" : ""}">${esc(qs[k])}</p>${apoio ? `<p class="rodape apoio">${esc(apoio)}</p>` : ""}${k === 0 ? `<div class="crono-mini">${cronometro(st, "Dupla, depois da síntese", 60, 90)}</div>` : ""}</div>
+      <p class="pergunta-txt ${tam > 250 ? "longa longa2" : longa ? "longa" : ""}">${esc(qs[k])}</p>${apoio ? `<p class="rodape apoio">${esc(apoio)}</p>` : ""}${k === 0 ? `<div class="crono-mini">${cronometro(st, "Reflexão em silêncio", 60, 90)}</div>` : ""}</div>
       </div></div>`;   // Ética: os conceitos da pergunta vão na linha do título
 }

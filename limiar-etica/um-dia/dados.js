@@ -4,7 +4,7 @@
 // cor = pesos nas cinco correntes: U utilitarismo, V virtudes, I intenção, X existencialismo, C complexidade.
 // ef = efeitos nas variáveis do dia. margem = quanta escolha real a cena dava (0 a 1).
 
-export const VERSAO = '2.10';
+export const VERSAO = '2.11';
 
 export const CORRENTES = {
   U: 'Utilitarismo',
@@ -304,7 +304,10 @@ export const MOTIVOS = [
   'Agi mais pela razão',
   'Agi por impulso',
   'Pensei no que era certo',
-  'Pensei no resultado'
+  'Pensei no resultado',
+  'Faltou uma informação',
+  'Considerei mais de um motivo',
+  'Foi por outra razão'
 ];
 
 export const APLICACAO = {

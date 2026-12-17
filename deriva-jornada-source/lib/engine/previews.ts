@@ -1,16 +1,9 @@
 import { pl } from './plural'
-import { CHAR_ORDER } from './data'
 import { OPPORTUNITIES, voteRule } from './opportunities'
 import { stormForecast, tideAt } from './rules'
-import { capableCrew, nameOf, worstEnergy } from './sim'
 import type { GameState } from './types'
-import { islandOf, routeLengths, isFinalCrossing } from './rules'
+import { routeLengths, isFinalCrossing } from './rules'
 
-const sleepTxt = (s: GameState, withShelter = 12, plain = 8) => {
-  const hard = s.leg === 2 && islandOf(s).noRest && !s.structures.shelter
-  const g = s.structures.shelter ? withShelter : plain
-  return `+${hard ? Math.round(g * 0.4) : g} de energia${hard ? ', pouco, sem abrigo' : ''}`
-}
 import { EXTRA_PREVIEWS } from './opportunities-extra'
 
 /**
@@ -20,7 +13,6 @@ import { EXTRA_PREVIEWS } from './opportunities-extra'
  */
 type Preview = (s: GameState) => string
 
-const wood = (s: GameState) => s.supplies.wood
 const water = (s: GameState) => s.supplies.water
 const food = (s: GameState) => s.supplies.food
 const hh = (hour: number) => `${String(6 + hour).padStart(2, '0')}:00`
@@ -36,27 +28,14 @@ const PREVIEWS: Record<string, Preview> = {
   'i1-combinado:reunir': () =>
     'Sasha, Haru e Noor conversam por 1 hora. O relógio da maré avança 1 hora. Depois seguem o plano refeito.',
 
-  'i2-pausa:repouso': (s) =>
-    `${nameOf(worstEnergy(s).id)} para de trabalhar e descansa por 2 horas${
-      s.leg === 2 && islandOf(s).noRest && !s.structures.shelter
-        ? ', mas sem abrigo o repouso é curto: +10 de energia'
-        : s.structures.shelter
-          ? ' no abrigo: +18 de energia'
-          : ': +12 de energia'
-    }. O trabalho de ${nameOf(worstEnergy(s).id)} fica parado nesse tempo e o relógio da maré segue.`,
-  'i2-pausa:mais-uma': (s) => {
-    const n = s.leg === 2 ? Math.round(islandOf(s).yield.wood) : 1
-    return `${nameOf(worstEnergy(s).id)} recolhe madeira por 1 hora (${n === 0 ? 'quase nenhuma madeira nesta ilha' : `cerca de ${n} madeira${n > 1 ? 's' : ''}`}, -6 de energia e -2 de hidratação). Não repousa depois e o relógio da maré avança 1 hora.`
-  },
-  'i2-pausa:conversar': (s) =>
-    `O grupo para por 1 hora. ${nameOf(worstEnergy(s).id)} para de trabalhar e participa da conversa (+8 de energia).`,
+  'i2-pausa:repouso': () => 'A pessoa sai do posto durante o intervalo. As tarefas dos demais continuam.',
+  'i2-pausa:mais-uma': () => 'A pessoa trabalha na coleta. O relógio da maré avança uma hora.',
+  'i2-pausa:conversar': () => 'A pessoa e o comando interrompem suas tarefas por uma hora.',
 
-  'i3-racoes:fragil': (s) => `Você escolhe duas pessoas. Cada uma recebe 1 ração do estoque (${food(s)}; +20 na reserva de comida de quem recebe). As outras três ficam sem. Quem ficar sem ração e estiver com a reserva de comida abaixo de 40 perde 4 de energia e a tensão sobe 3 (agora: ${capableCrew(s).filter((c) => c.food < 40).length} pessoas com a reserva abaixo de 40).`,
-  'i3-racoes:igual': (s) =>
-    `Cada pessoa apta a comer recebe 1 ração, até o estoque acabar (${pl(food(s), 'ração', 'rações')} para ${capableCrew(s).length} pessoas).${food(s) < capableCrew(s).length ? ` Quem ficar sem ração e estiver com a reserva de comida abaixo de 40 perde 4 de energia e a tensão sobe 3 (agora: ${capableCrew(s).filter((c) => c.food < 40).length} pessoas com a reserva abaixo de 40).` : ' Nenhuma pessoa fica sem ração.'}`,
-  'i3-racoes:produtivo': (s) =>
-    `Você escolhe três pessoas. Cada uma recebe 1 ração do estoque (${food(s)}; +20 na reserva de comida de quem recebe). As outras duas ficam sem. Quem ficar sem ração e estiver com a reserva de comida abaixo de 40 perde 4 de energia e a tensão sobe 3 (agora: ${capableCrew(s).filter((c) => c.food < 40).length} pessoas com a reserva abaixo de 40).`,
-  'i3-racoes:guardar': (s) => `Nenhuma ração é distribuída agora. O estoque segue em ${food(s)}. Quem estiver com a reserva de comida abaixo de 40 perde 4 de energia e a tensão sobe 3 (agora: ${capableCrew(s).filter((c) => c.food < 40).length} pessoas).`,
+  'i3-racoes:fragil': () => 'Escolha quem recebe. Saem duas porções do estoque.',
+  'i3-racoes:igual': () => 'A distribuição segue a ordem da tripulação enquanto houver rações.',
+  'i3-racoes:produtivo': () => 'Escolha quem recebe. Saem três porções do estoque.',
+  'i3-racoes:guardar': () => 'Nesta distribuição ninguém recebe uma porção.',
 
   'i4-mare:zarpar': (s) =>
     `Segue para a conferência de carga. Maré às ${hh(s.hour)}: ${tideAt(s.hour, s.leg, s).label.toLowerCase()}.`,
@@ -64,13 +43,11 @@ const PREVIEWS: Record<string, Preview> = {
     `O relógio avança 1 hora, para ${hh(s.hour + 1)}. Maré então: ${tideAt(s.hour + 1, s.leg, s).label.toLowerCase()}.`,
   'i4-mare:votar': vote('i4-mare'),
 
-  'i5-noite:vigia-uma': (s) =>
-    `Você escolhe quem vigia. A pessoa fica acordada a noite inteira (-12 de energia) e as outras dormem (${sleepTxt(s)}). Fogueira: ${s.structures.fire ? 'acesa' : 'apagada'}. O estoque fica guardado pela vigília.`,
-  'i5-noite:revezar': (s) =>
-    `Você escolhe duas pessoas para dividir a vigília em dois turnos (-6 de energia cada). As outras dormem (${sleepTxt(s)}). Fogueira: ${s.structures.fire ? 'acesa' : 'apagada'}. O estoque fica guardado pela vigília.`,
-  'i5-noite:abrigo-vigia': (s) => `O abrigo gasta 2 madeiras (estoque ${wood(s)}) e 1 hora. Você escolhe quem vigia: a pessoa fica acordada a noite inteira (-12 de energia) e as outras dormem com o repouso de quem tem abrigo (+14 de energia cada). O estoque fica guardado pela vigília.`,
-  'i5-noite:abrigo-noite': (s) => `O abrigo gasta 2 madeiras (estoque ${wood(s)}) e 1 hora. Depois todas as pessoas dormem com o repouso de quem tem abrigo (+14 de energia cada). ${s.structures.fire ? 'Sem vigia, mas com a fogueira acesa, nada acontece.' : 'Sem fogueira e sem vigia, um animal leva 1 ração (tensão +8).'}`,
-  'i5-noite:todos-dormem': (s) => `Ninguém fica de vigia e todas as pessoas dormem (${sleepTxt(s, 14, 10)}). ${s.structures.fire ? 'Com a fogueira acesa, nada acontece.' : 'Sem fogueira e sem vigia, um animal leva 1 ração (tensão +8).'}`,
+  'i5-noite:vigia-uma': () => 'Uma pessoa permanece acordada. Você escolhe quem vigia.',
+  'i5-noite:revezar': () => 'Duas pessoas ficam de vigia em turnos. Você escolhe a dupla.',
+  'i5-noite:abrigo-vigia': () => 'São necessárias duas madeiras. Você escolhe quem vigia.',
+  'i5-noite:abrigo-noite': () => 'São necessárias duas madeiras. A noite fica sem vigia.',
+  'i5-noite:todos-dormem': () => 'O estoque permanece na praia. A noite fica sem vigia.',
 
   'm1-motim:votar-manter': (s) =>
     `Seu voto é por manter. A votação usa 1 hora (${s.phase === 'crossing' ? 'o barco segue à deriva' : 'o relógio da ilha corre'}). Trocar exige 3 votos de 5.`,
@@ -84,34 +61,22 @@ const PREVIEWS: Record<string, Preview> = {
   't1-rota:externa': (s) => `12 unidades. Mar grosso possível nas horas 3 e 4. Casco: ${s.hull}.`,
   't1-rota:votar': vote('t1-rota'),
 
-  't2-fissura:remo-segue': (s) =>
-    `O Remo mantém a pessoa no posto. A vedação usa 1 madeira (estoque ${wood(s)}) e a fissura fica fechada. Os ${Math.round(s.crossing?.water ?? 0)} de água a bordo ficam.`,
-  't2-fissura:trocar': (s) =>
-    `Você escolhe quem assume o remo; a pessoa que remava sai do posto e o remo continua, com meia hora de adaptação. A vedação usa 1 madeira (estoque ${wood(s)}) e a fissura fica fechada. Os ${Math.round(s.crossing?.water ?? 0)} de água a bordo ficam.`,
-  't2-fissura:reduzir': (s) =>
-    `O ritmo passa a tranquilo (avança 2 por hora em vez de 3) nesta hora. A vedação usa 1 madeira (estoque ${wood(s)}) e a fissura fica fechada. Provisões ajuda a esgotar agora (-4 de energia; até 10 de água a bordo saem).`,
-  't2-fissura:remo-segue-esgotar': () =>
-    'O Remo mantém a pessoa no posto. O Casco esgota água na próxima hora, sem usar madeira e retira até 15 de água por hora. A fissura segue aberta. A fissura deixa entrar 6 de água por hora, ou 12 na rota dos recifes, fora o que o casco baixo já deixa entrar.',
-  't2-fissura:trocar-esgotar': () =>
-    'Você escolhe quem assume o remo; a pessoa que remava sai do posto e o remo continua, com meia hora de adaptação. O Casco esgota água na próxima hora, sem usar madeira e retira até 15 de água por hora. A fissura segue aberta. A fissura deixa entrar 6 de água por hora, ou 12 na rota dos recifes, fora o que o casco baixo já deixa entrar.',
-  't2-fissura:reduzir-esgotar': () =>
-    'O ritmo passa a tranquilo (avança 2 por hora em vez de 3) nesta hora. Provisões ajuda a esgotar agora (-4 de energia). O Casco esgota na próxima hora, sem usar madeira e retira até 15 de água por hora. A fissura segue aberta. A fissura deixa entrar 6 de água por hora, ou 12 na rota dos recifes, fora o que o casco baixo já deixa entrar.',
+  't2-fissura:remo-segue': () => 'A vedação usa uma madeira. A equipe mantém os postos atuais.',
+  't2-fissura:trocar': () => 'A vedação usa uma madeira. Escolha quem assume o remo, com meia hora de adaptação.',
+  't2-fissura:reduzir': () => 'A vedação usa uma madeira. Provisões ajuda a retirar a água, com gasto de 4 de energia.',
+  't2-fissura:remo-segue-esgotar': () => 'A equipe mantém os postos. O Casco retira água na próxima hora, sem usar madeira.',
+  't2-fissura:trocar-esgotar': () => 'Escolha quem assume o remo, com meia hora de adaptação. O Casco retira água na próxima hora.',
+  't2-fissura:reduzir-esgotar': () => 'Provisões ajuda agora, com gasto de 4 de energia. O Casco retira água na próxima hora.',
 
-  't3-agua:remador': (s) =>
-    `Quem está no remo recebe 1 porção (+20 de hidratação). A reserva passa de ${water(s)} para ${Math.max(0, water(s) - 1)}.`,
-  't3-agua:tres': (s) =>
-    `Você escolhe três pessoas. Cada uma recebe 1 porção (+20 de hidratação). A reserva passa de ${water(s)} para ${Math.max(0, water(s) - 3)}.`,
-  't3-agua:guardar': (s) => `Ninguém bebe agora e ninguém recupera hidratação. A reserva segue em ${water(s)}.`,
-  't3-agua:pausa': (s) =>
-    `Quem pediu a pausa recebe 1 porção (+20 de hidratação) e vai para o descanso, deixando o posto atual (quem está em Provisões e cuidado só bebe e segue no posto). A reserva passa de ${water(s)} para ${Math.max(0, water(s) - 1)}.`,
+  't3-agua:remador': () => 'Sai uma porção do estoque. Quem rema continua no posto.',
+  't3-agua:tres': () => 'Saem três porções do estoque. Você escolhe quem recebe.',
+  't3-agua:guardar': () => 'O estoque permanece a bordo. Os postos continuam como estão.',
+  't3-agua:pausa': () => 'Sai uma porção do estoque. Só quem está em Provisões e cuidado precisa permanecer no posto.',
 
-  't4-vela:uma': (s) =>
-    `Entrega 1 porção (reserva de ${water(s)} para ${Math.max(0, water(s) - 1)}). O barco para e perde cerca de 0,3 de distância.`,
-  't4-vela:dar': (s) =>
-    `Entrega 2 porções (reserva de ${water(s)} para ${Math.max(0, water(s) - 2)}). O barco para durante a entrega e perde cerca de 1 unidade de distância.`,
-  't4-vela:trocar': (s) =>
-    `Entrega 1 porção (reserva de ${water(s)} para ${Math.max(0, water(s) - 1)}) e pergunta à outra embarcação sobre a rota. A conversa custa cerca de 0,8 de distância.`,
-  't4-vela:seguir': (s) => `O barco mantém o rumo. A reserva segue em ${water(s)}.`,
+  't4-vela:uma': () => 'Sai uma porção do estoque. A manobra interrompe o avanço do barco.',
+  't4-vela:dar': () => 'Saem duas porções do estoque. A manobra interrompe o avanço do barco.',
+  't4-vela:trocar': () => 'Sai uma porção do estoque. O barco fica parado durante a conversa.',
+  't4-vela:seguir': () => 'A tripulação mantém a marcha e a água fica a bordo.',
 
   'c1-capitao:votar-troca': vote('c1-capitao'),
   'c2-quem:votar-quem': vote('c2-quem'),
@@ -124,17 +89,17 @@ const PREVIEWS: Record<string, Preview> = {
   'f1-paiol:deixar': (s) => `O paiol continua fechado. O estoque segue em ${pl(water(s), 'água', 'águas')} e ${pl(food(s), 'ração', 'rações')}.`,
 
   'f2-subida:voluntaria': () => 'Noor sobe ao farol sem companhia e gasta 14 de energia.',
-  'f2-subida:disposta': () => 'Você escolhe quem sobe ao farol (-14 de energia para a pessoa escolhida). Noor fica sem subir e recupera 3 de energia.',
-  'f2-subida:revezar': () => 'Noor e a pessoa que você escolher sobem em turnos (-7 de energia cada). A subida leva 1 hora.',
+  'f2-subida:disposta': () => 'Você escolhe quem assume a subida. O esforço custa 14 de energia.',
+  'f2-subida:revezar': () => 'A subida leva uma hora. O esforço custa 7 de energia por pessoa.',
 
   't5-rota:canal': (s) => `${routeLengths(s).canal} unidades. Corrente na hora 3 e sem espaço para virar. ${isFinalCrossing(s) ? stormForecast(s) : 'Céu firme neste trecho.'} Casco: ${s.hull}.`,
   't5-rota:aberta': (s) =>
     `${routeLengths(s).aberta} unidades. Passa mais perto da costa, com espaço para virar. Mar grosso possível nas horas 4 e 5. ${isFinalCrossing(s) ? stormForecast(s) : 'Céu firme neste trecho.'} Casco: ${s.hull}.`,
   't5-rota:votar': vote('t5-rota'),
 
-  't6-tempestade:cortar-vela': () => 'A vela é cortada e o barco fica parado até a frente passar. O barco perde 1 unidade de distância.',
-  't6-tempestade:esgotar-todos': () => 'Todas as pessoas em condição esgotam água (até 25 de água a bordo saem, -8 de energia cada) e uma delas segura o rumo. O casco leva um golpe de 5 e a distância não muda.',
-  't6-tempestade:forcar': () => 'O remo segue contra a frente, sem reduzir a marcha. O casco leva 15. Quem rema gasta 10 de energia.',
+  't6-tempestade:cortar-vela': () => 'A vela é cortada. A tripulação interrompe o avanço até a frente passar.',
+  't6-tempestade:esgotar-todos': () => 'Uma pessoa assume o rumo. Cada pessoa na retirada de água gasta 8 de energia.',
+  't6-tempestade:forcar': () => 'O barco segue contra a frente. Quem rema gasta 10 de energia.',
 }
 
 /** As cenas da segunda ilha reutilizam as da primeira com outro id (i4b-mare, t2b-fissura...). */

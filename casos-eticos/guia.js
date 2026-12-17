@@ -2,7 +2,7 @@
    Mesma ideia do Comitê (e, antes dele, do MOSAICO): a interface se explica
    aos poucos. Ao entrar numa etapa nova aparece uma janela curta com o que
    fazer ali e o botão "Entendi". Ela só aparece uma vez por etapa neste
-   aparelho; o botão "?" (canto inferior) reabre a explicação da etapa atual.
+   aparelho. Em etapas sob demanda, o botão "?" no cabeçalho abre o guia.
 
    CÓPIA INDEPENDENTE desta atividade (regra de independência das aplicações
    deste repositório): nada aqui é importado de outra pasta.
@@ -68,7 +68,7 @@
     ajuda.setAttribute('aria-label', 'Como funciona esta etapa');
     ajuda.title = 'Como funciona esta etapa';
     ajuda.addEventListener('click', function () { if (atual) abrir(atual); });
-    function montarAjuda() { if (!ajuda.isConnected) document.body.appendChild(ajuda); }
+    function montarAjuda() { if (!ajuda.isConnected) (document.querySelector('.brand') || document.body).appendChild(ajuda); }
     if (document.body) montarAjuda(); else document.addEventListener('DOMContentLoaded', montarAjuda);
 
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -114,7 +114,7 @@
         atual = Object.assign({ id: id }, conteudo);
         montarAjuda();
         ajuda.hidden = false;
-        if (!mesma && vistas.indexOf(id) < 0 && !aberta) abrir(atual);
+        if (!conteudo.sobDemanda && !mesma && vistas.indexOf(id) < 0 && !aberta) abrir(atual);
       },
       /** Esconde o "?" (telas sem explicação própria). */
       sem: function () { atual = null; ajuda.hidden = true; },

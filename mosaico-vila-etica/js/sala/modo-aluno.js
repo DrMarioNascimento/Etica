@@ -3,7 +3,7 @@ import { renderAluno, acaoAluno, novoLocal, temaFamilia } from "../views/aluno.j
 import { tickLazer, tocar } from "../views/lazer.js";
 import { ico } from "../views/desenho.js";
 import { montar, setPath } from "../ui.js";
-import { ouvirEstado, entrarNaSala, enviarAcao, lerSala, normalizar, marcarPresencaAluno } from "./transporte.js";
+import { ouvirAluno, entrarNaSala, enviarAcao, lerSala, normalizar, marcarPresencaAluno, gerarCodigo, AVISO_VERSAO } from "./transporte.js";
 
 const app = document.getElementById("app");
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -25,9 +25,10 @@ function telaEntrada(msg, fechar = false) {
     const cod = normalizar(c.value), nome = n.value.trim(), erro = document.getElementById("erro");
     if (cod.length < 5) { erro.textContent = "Digite o código de 5 letras ou números."; return; }
     if (!nome) { erro.textContent = "Digite seu nome."; return; }
-    ir.disabled = true; erro.textContent = "Entrando…"; document.getElementById("eu-box")?.remove();
+    const confirmacao = reassumir ? gerarCodigo() : undefined;
+    ir.disabled = true; erro.textContent = reassumir ? `Mostre ${confirmacao} ao professor para confirmar a troca de aparelho.` : "Entrando…"; document.getElementById("eu-box")?.remove();
     try {
-      const id = await entrarNaSala(cod, nome, !!reassumir);
+      const id = await entrarNaSala(cod, nome, !!reassumir, confirmacao);
       localStorage.setItem("vilaetica-nome", nome); sessionStorage.setItem("vilaetica-aluno-" + cod, id);
       if (cod !== codigo) { location.search = "?sala=" + cod; return; }
       jogar(id);
@@ -54,7 +55,13 @@ function jogar(id) {
   const m = montar(root, () => (st ? (st.alunos[id] ? `<div class="phone"${temaFamilia(st, id)}>${renderAluno(st, id, loc)}</div>` : `<div class="phone"><div class="bd"><h2>Você saiu desta sala</h2><p class="muted">O professor tirou você da sala ou a sala foi reiniciada. Se foi engano, toque em “Entrar de novo” e use o mesmo nome.</p><button class="btn" data-a="sair-sala">Entrar de novo</button></div></div>`) : `<div class="phone"><div class="bd"><p class="muted">Conectando à sala…</p></div></div>`),
     (a, el) => { if (a === "sair-sala") { sessionStorage.removeItem(CH); location.reload(); return false; } return acaoAluno(a, el, { st, id, loc, dispatch }); },
     (path, v) => setPath(loc, path, v));
-  ouvirEstado(codigo, (novo) => { st = novo; m.draw(); }, () => {});
+  const falhou = (erro) => {
+    st = null;
+    const aviso = erro?.message === AVISO_VERSAO ? AVISO_VERSAO : "Não foi possível abrir seu registro nesta sala.";
+    root.innerHTML = `<div class="phone"><div class="bd"><p class="muted">${esc(aviso)}</p><button class="btn" data-a="sair-sala">Entrar de novo</button></div></div>`;
+  };
+  const espera = setTimeout(() => { if (!st) falhou(); }, 15000);
+  ouvirAluno(codigo, id, (novo) => { clearTimeout(espera); st = novo; m.draw(); }, (erro) => { clearTimeout(espera); falhou(erro); });
   marcarPresencaAluno(codigo);   // R43: o professor vê quem está com a tela aberta
   m.draw(true);
   // Momento do Lazer: o relógio dos mini jogos roda neste celular
@@ -64,7 +71,7 @@ function jogar(id) {
     if (som) tocar(som);
     m.draw();
   }, 110);
-  window.__aluno = { get st() { return st; }, id };
+  if (localStorage.getItem("SALA_FALSA") === "1") window.__aluno = { get st() { return st; }, id };
 }
 
 (async () => {
@@ -72,6 +79,7 @@ function jogar(id) {
     const id = sessionStorage.getItem(CH);
     try {
       const info = await lerSala(codigo);
+      if (info && !info.compativel) { telaEntrada(AVISO_VERSAO); return; }
       if (id && info) { jogar(id); return; }
       telaEntrada(info ? "" : "Sala não encontrada. Confira o código.", !!info);
     } catch { telaEntrada("Não consegui verificar a sala. Confira a conexão e tente de novo."); }

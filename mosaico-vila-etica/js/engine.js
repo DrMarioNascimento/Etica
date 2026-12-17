@@ -238,7 +238,7 @@ export function reduzir(st, a) {
       else if (a.fim) ant.fim = true;
       break;
     }
-    case "final": if (s.fase === "fechamento") s.final[a.id] = { guia: a.guia, motivo: a.motivo }; break;
+    // Reflexões pessoais ficam no aparelho, inclusive quando a sala foi retomada de uma versão anterior.
     // fechamento: o telão mostra uma pergunta por vez; quem conduz passa de uma para outra
     case "pergunta": if (s.fase === "fechamento") s.pergunta = Math.max(0, Math.min(4, (s.pergunta || 0) + (a.dir === -1 ? -1 : 1))); break;
     case "fase": {
@@ -413,7 +413,7 @@ export function progresso(s) {
     case "conversa": return { rot: "conferiram a regra", feito: Object.keys(s.controle.voto || {}).length, total: n };
     case "voto": return { rot: "votaram", feito: Object.keys(s.voto).length, total: n };
     case "lazer": return { rot: "terminaram", feito: Object.values(s.lazer.res).filter((x) => x.fim).length, total: n };
-    case "fechamento": return { rot: "responderam", feito: Object.keys(s.final).length, total: n };
+    case "fechamento": return null;  // Não há entrega individual no encerramento.
     default: return null;
   }
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { CHARS } from '@/lib/engine/data'
 import { BASE } from '@/lib/asset'
 import { abrirSala, conectar, retomarSala, type Anfitriao, type Banco } from '@/lib/sala/transporte'
 import {
@@ -41,22 +42,30 @@ export function Professor() {
   const [versao, setVersao] = useState(0)
   const salvarEm = useRef<ReturnType<typeof setTimeout> | 0>(0)
 
-  const guardarPartida = useCallback(() => {
-    if (salvarEm.current) return
-    salvarEm.current = setTimeout(() => {
-      salvarEm.current = 0
-      const l = lobbyRef.current
-      if (!l || !partida.current) return
-      try {
-        localStorage.setItem('deriva-partida:' + l.codigo, JSON.stringify(partida.current))
-      } catch {}
-    }, 1000)
+  const salvarAgora = useCallback(() => {
+    if (salvarEm.current) clearTimeout(salvarEm.current)
+    salvarEm.current = 0
+    const l = lobbyRef.current
+    if (!l || !partida.current) return
+    try {
+      localStorage.setItem('deriva-partida:' + l.codigo, JSON.stringify(partida.current))
+    } catch {
+      setErro('A memória deste navegador está cheia. Mantenha o painel aberto até o final da aula.')
+    }
   }, [])
+  const guardarPartida = useCallback(() => {
+    if (!salvarEm.current) salvarEm.current = setTimeout(salvarAgora, 1000)
+  }, [salvarAgora])
+  useEffect(() => {
+    const guardarPendente = () => { if (salvarEm.current) salvarAgora() }
+    window.addEventListener('pagehide', guardarPendente)
+    return () => window.removeEventListener('pagehide', guardarPendente)
+  }, [salvarAgora])
 
   const publicarBarcos = useCallback((so?: number) => {
     const p = partida.current
     if (!p || !sala.current) return
-    for (const [n, b] of Object.entries(p.barcos)) if (so == null || Number(n) === so) sala.current.publicarBarco(Number(n), visaoDe(b))
+    for (const [n, b] of Object.entries(p.barcos)) if (so == null || Number(n) === so) sala.current.publicarBarco(Number(n), visaoDe(b), b.estado.boatSummary)
   }, [])
 
   /** Uma ação chegou de um celular: o cérebro (este aparelho) confere a permissão, aplica e publica o barco. */
@@ -69,11 +78,12 @@ export function Professor() {
       if (!barco) return
       const r = aplicarAcao(p, barco, idJogo, acao)
       if (!r.ok) return
+      if (acao.type === 'SET_BOAT_SUMMARY') salvarAgora()
+      else guardarPartida()
       publicarBarcos(barco)
-      guardarPartida()
       setVersao((v) => v + 1)
     },
-    [publicarBarcos, guardarPartida],
+    [publicarBarcos, guardarPartida, salvarAgora],
   )
 
   const comecar = () => {
@@ -137,8 +147,16 @@ export function Professor() {
   }, [lobby, versao])
 
   const aoEntrar = useCallback(
-    (nome: string, _uid: string, reassumir: boolean, atual?: string) => {
-      const r = entrar(lobbyRef.current!, nome, reassumir, atual)
+    (nome: string, _uid: string, reassumir: boolean, atual?: string, codigoTroca?: string) => {
+      const l = lobbyRef.current!
+      // Quem volta no mesmo aparelho já tem vínculo. Somente o professor
+      // pode transferir um lugar existente para outra identidade.
+      if (reassumir && !l.participantes.some(p => p.id === atual) &&
+          l.participantes.some(p => p.nome.trim().toLowerCase() === nome.trim().toLowerCase()) &&
+          (!codigoTroca || !window.confirm(`Outro aparelho solicitou o lugar de ${nome}. Confira se ele mostra o código ${codigoTroca}. Transferir o acesso?`))) {
+        return { ok: false, erro: 'O professor não confirmou a troca de aparelho.' }
+      }
+      const r = entrar(l, nome, reassumir, atual)
       if (r.ok && r.lobby !== lobbyRef.current) aplicar(r.lobby)
       return { ok: r.ok, id: r.id, erro: r.erro, cod: r.cod }
     },
@@ -277,6 +295,7 @@ export function Professor() {
   return (
     <Pagina>
       <Topo rotulo="Modo tripulação · professor" titulo={`Sala ${lobby.codigo}`} />
+      {erro && <p role="alert" className="text-destructive text-sm">{erro}</p>}
       <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl border bg-black/20 p-1">
         {(['sala', 'resultados'] as const).map((a) => (
           <button
@@ -300,6 +319,7 @@ export function Professor() {
       {aba === 'resultados' ? (
         <Cartao>
           <Resultados lobby={lobby} onTirar={tirarPessoa} onVoltar={voltarPessoa} onNovaEleicao={refazerEleicao} onRepetir={repetir} leituras={partida.current ? Object.entries(partida.current.barcos).map(([n, b]) => ler(b, Number(n))) : []} />
+          {partida.current && <RegistroDocente partida={partida.current} lobby={lobby} />}
         </Cartao>
       ) : (
         <>
@@ -469,4 +489,49 @@ export function Professor() {
       )}
     </Pagina>
   )
+}
+
+
+/** Só no aparelho do professor. Desmonta os dados ao ocultar ou trocar de aba. */
+function RegistroDocente({ partida, lobby }: { partida: Partida; lobby: Lobby }) {
+  const [aberto, mostrar] = useState(false)
+  useEffect(() => {
+    const fechar = () => mostrar(false)
+    window.addEventListener('blur', fechar)
+    document.addEventListener('visibilitychange', fechar)
+    return () => {
+      window.removeEventListener('blur', fechar)
+      document.removeEventListener('visibilitychange', fechar)
+    }
+  }, [])
+  const finalizados = Object.entries(partida.barcos).filter(([, b]) => b.estado.phase === 'ending')
+  if (!finalizados.length) return null
+  const nome = (id?: string) => lobby.participantes.find(p => p.id === id)?.nome
+  return <section className="mt-3 flex flex-col gap-3 border-t pt-3 text-sm">
+    <h3 className="font-heading text-lg font-semibold">Registro reservado ao professor</h3>
+    <p>Votos individuais e sínteses dos barcos que terminaram. Interrompa a projeção antes de abrir.</p>
+    <button type="button" className="bg-secondary min-h-11 rounded-xl border px-4 py-2" aria-expanded={aberto} onClick={() => mostrar(!aberto)}>
+      {aberto ? 'Ocultar registros' : 'Exibir em tela privada'}
+    </button>
+    {aberto && finalizados.map(([n, b]) => {
+      const votacoes = b.estado.decisions.filter(d => d.vote)
+      const eleicao = b.eleicao?.resultado ? Object.entries(b.eleicao.votos) : []
+      return <div key={n} className="bg-card flex flex-col gap-2 rounded-xl border p-3">
+        <h4 className="font-semibold">Barco {n}</h4>
+        {b.estado.boatSummary && <p style={{ overflowWrap: 'anywhere' }}>Síntese do barco · {b.estado.boatSummary.text}</p>}
+        {eleicao.length > 0 && <div>
+          <b>Última eleição do comando</b>
+          {eleicao.map(([id, voto]) => <p key={id}>{nome(id) ?? 'Participante'} · {CHARS[voto].name}</p>)}
+        </div>}
+        {votacoes.map(d => <div key={d.id}>
+          <b>{d.when} · {d.vote!.question}</b>
+          {d.vote!.ballots.filter(v => v.reason === 'voto de quem comanda' || v.reason === 'voto da própria pessoa').map(v => {
+            const id = Object.keys(b.quem).find(p => b.quem[p] === v.who)
+            return <p key={v.who}>{nome(id) ?? CHARS[v.who].name} · {v.choice}</p>
+          })}
+        </div>)}
+        {!eleicao.length && !votacoes.length && <p>Sem votações registradas.</p>}
+      </div>
+    })}
+  </section>
 }

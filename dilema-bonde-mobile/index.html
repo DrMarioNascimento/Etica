@@ -466,85 +466,6 @@
     overflow-wrap: anywhere;
   }
 
-  /* lista de correntes éticas: 2 colunas (aproveita a largura do landscape),
-     cada bloco é um subgrid vertical próprio — nome+%, veredito, barra, texto */
-  .ethics-list {
-    display: grid;
-    grid-template-columns: 1fr;
-    row-gap: clamp(8px, 1.8vh, 14px);
-    min-width: 0;
-  }
-
-  .ethics-row {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    column-gap: 10px;
-    row-gap: clamp(2px, 0.7vh, 5px);
-    min-width: 0;
-  }
-
-  .ethics-row-name {
-    grid-column: 1;
-    grid-row: 1;
-    font-size: clamp(9px, 1.4vh, 10.5px);
-    font-weight: 600;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .ethics-row-percent {
-    grid-column: 2;
-    grid-row: 1;
-    font-size: clamp(9px, 1.4vh, 10.5px);
-    font-weight: 700;
-  }
-  .ethics-bar {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    height: clamp(7px, 1.25vh, 9px);
-    border-radius: var(--radius-pill);
-    border: 1px solid rgba(98, 116, 143, 0.24);
-    background: linear-gradient(180deg, #d7dee8 0%, #f5f7fa 48%, #e8edf3 100%);
-    overflow: hidden;
-    margin-top: 2px;
-    box-shadow:
-      inset 0 2px 3px rgba(58, 76, 104, 0.24),
-      inset 0 -1px 1px rgba(255, 255, 255, 0.92),
-      0 2px 3px rgba(46, 64, 91, 0.16);
-  }
-  .ethics-bar-fill {
-    height: 100%;
-    border-radius: var(--radius-pill);
-    filter: saturate(1.12);
-    box-shadow:
-      inset 0 2px 1px rgba(255, 255, 255, 0.42),
-      inset 0 -2px 2px rgba(20, 31, 49, 0.22),
-      1px 0 3px rgba(24, 39, 65, 0.20);
-  }
-  .ethics-row-text {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    margin: 0;
-    font-size: clamp(8.5px, 1.4vh, 10px);
-    line-height: 1.35;
-    color: var(--text-muted);
-    min-width: 0;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-  }
-
-  /* Usa a largura do landscape para manter os cinco indicadores sem rolagem. */
-  @media (orientation: landscape) and (min-width: 700px) {
-    .ethics-list {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: clamp(14px, 2.4vw, 26px);
-      row-gap: clamp(7px, 1.5vh, 12px);
-    }
-
-    .ethics-row:last-child {
-      grid-column: 1 / -1;
-    }
-  }
-
   @media (orientation: landscape) and (max-height: 500px) {
     .ethics-overlay {
       padding-top: 5px;
@@ -868,6 +789,7 @@
 <link rel="stylesheet" href="icones-cores.css?v=1">
 <link rel="stylesheet" href="assets/fonts/fonts.css">
 <link rel="stylesheet" href="bonde-panels.css?v=20261024">
+<link rel="stylesheet" href="../assets/bonde/fechamento.css?v=20261217">
 </head>
 <body>
 
@@ -1231,9 +1153,9 @@
 
     <div class="top-bar">
       <button class="icon-btn" id="btnMap" aria-label="Cenários e situações"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg></button>
-      <button class="icon-btn" id="btnScale" aria-label="Indicadores éticos"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="3" x2="12" y2="21"/><path d="M5 7h14"/><path d="M5 7l-3 7a4 4 0 0 0 8 0z"/><path d="M19 7l-3 7a4 4 0 0 0 8 0z"/></svg></button>
-      <button class="icon-btn" id="btnHelp" aria-label="Como interpretar"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 3.5"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></button>
-      <button class="icon-btn" id="btnHeart" aria-label="Estados rápidos e relação emocional"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></button>
+      <button class="icon-btn" id="btnScale" aria-label="Reflexão da rodada"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="3" x2="12" y2="21"/><path d="M5 7h14"/><path d="M5 7l-3 7a4 4 0 0 0 8 0z"/><path d="M19 7l-3 7a4 4 0 0 0 8 0z"/></svg></button>
+      <button class="icon-btn" id="btnHelp" aria-label="Como jogar"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 3.5"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></button>
+      <button class="icon-btn" id="btnHeart" aria-label="Personagens nos trilhos"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></button>
       <button class="icon-btn" id="btnFileText" aria-label="Autoria e referência"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg></button>
       <div class="sound-wrapper">
         <button class="icon-btn" id="btnVolume" aria-label="Som e volume" aria-expanded="false"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 9 8 9 13 4 13 20 8 15 3 15 3 9"/><path d="M17 8a5 5 0 0 1 0 8"/></svg></button>
@@ -1251,7 +1173,7 @@
         <div class="settings-row">
           <div>
             <div class="settings-row-title">Decisão sob pressão</div>
-            <div class="settings-row-desc">Reduz o tempo de decisão para 3 segundos.</div>
+            <div class="settings-row-desc">O bonde parte após 3 segundos.</div>
           </div>
           <button type="button" class="toggle-switch" id="pressureToggle" role="switch" aria-checked="false" aria-label="Decisão sob pressão">
             <span class="toggle-knob"></span>
@@ -1260,7 +1182,7 @@
         <div class="settings-row">
           <div>
             <div class="settings-row-title" id="scenarioModeLabel">Modo: Clássico</div>
-            <div class="settings-row-desc">No modo livre, ajuste quantas pessoas há em cada trilho.</div>
+            <div class="settings-row-desc">No modo livre, ajuste as quantidades. Alterar a cena reinicia a rodada.</div>
           </div>
           <button type="button" class="toggle-switch" id="freeModeToggle" role="switch" aria-checked="false" aria-label="Modo livre">
             <span class="toggle-knob"></span>
@@ -1276,8 +1198,8 @@
           </button>
         </div>
         <div class="scenario-field">
-          <label for="scenarioTimeSlider">Tempo para decisão <span id="scenarioTimeValue">7 s</span></label>
-          <input type="range" id="scenarioTimeSlider" min="1" max="10" step="1" value="7">
+          <label for="scenarioTimeSlider">Contagem até a partida <span id="scenarioTimeValue">7 s</span></label>
+          <input type="range" id="scenarioTimeSlider" min="1" max="30" step="1" value="7">
         </div>
         <div class="scenario-field">
           <label for="scenarioMainSlider">Pessoas no trilho principal <span id="scenarioMainValue">3</span></label>
@@ -1305,7 +1227,7 @@
         <div class="settings-row">
           <div>
             <div class="settings-row-title">Loop contínuo</div>
-            <div class="settings-row-desc">Reinicia a cena automaticamente depois de ver os indicadores éticos.</div>
+            <div class="settings-row-desc">Prepara outra cena ao fechar a reflexão.</div>
           </div>
           <button type="button" class="toggle-switch" id="loopToggle" role="switch" aria-checked="true" aria-label="Loop contínuo">
             <span class="toggle-knob"></span>
@@ -1344,10 +1266,10 @@
         <button class="control-icon" aria-label="Reproduzir"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg></button>
         <button class="control-icon" aria-label="Pausar"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" stroke="none" aria-hidden="true"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></button>
         <div class="timer-wrapper">
-          <button type="button" class="timer" id="timerBtn" aria-label="Ajustar tempo de decisão">00:07</button>
+          <button type="button" class="timer" id="timerBtn" aria-label="Ajustar contagem até a partida">00:07</button>
           <div class="timer-popover hidden" id="timerPopover">
-            <label for="timerSlider">Tempo de decisão: <span id="timerSliderValue">7</span>s</label>
-            <input type="range" id="timerSlider" min="3" max="30" step="1" value="7">
+            <label for="timerSlider">Partida em <span id="timerSliderValue">7</span>s</label>
+            <input type="range" id="timerSlider" min="1" max="30" step="1" value="7">
             <button type="button" class="timer-popover-ok" id="timerPopoverOk">OK</button>
           </div>
         </div>
@@ -1358,16 +1280,17 @@
       <button class="decision-btn" aria-label="Desviar o bonde">Desviar o bonde</button>
     </div>
 
-    <div class="ethics-overlay hidden" id="ethicsOverlay">
+    <div class="ethics-overlay hidden" id="ethicsOverlay" role="dialog" aria-modal="true" aria-labelledby="ethicsTitle">
       <div class="ethics-panel">
-        <h2 id="ethicsTitle"></h2>
+        <h2 id="ethicsTitle" tabindex="-1"></h2>
         <p class="ethics-sub" id="ethicsSub"></p>
         <div class="ethics-list" id="ethicsList"></div>
-        <button class="ethics-ok-btn" id="ethicsOk">OK</button>
+        <button class="ethics-ok-btn" id="ethicsOk">Fechar</button>
       </div>
     </div>
   </div>
 
+  <script src="../assets/bonde/fechamento.js?v=20261217"></script>
   <script>
     // Ponto de referência do bonde ampliado: centro do grupo (x=197.5), que é também
     // o pivô de rotação (transform-origin: 50% 50% com fill-box).
@@ -1389,10 +1312,8 @@
     const switchPath = document.getElementById('switchPath');
     const trolleyNoseMarker = document.getElementById('trolleyNoseMarker');
 
-    // duração do cronômetro de decisão, em segundos — ao chegar a zero sem
-    // escolha do usuário, dispara automaticamente "manter o curso" (a inação,
-    // que é o comportamento padrão clássico do dilema quando ninguém decide).
-    // Ajustável em tempo real pelo slider que abre ao tocar no cronômetro.
+    // O cronômetro controla a partida. Sem comando, o trajeto padrão
+    // é o trilho principal. A rota ainda pode mudar até a bifurcação.
     let DECISION_SECONDS = 7;
     let timeLeft = DECISION_SECONDS;
     let timerInterval = null;
@@ -1522,6 +1443,7 @@
             if (!pendingDecision) pendingDecision = 'manter';
             updatePendingHighlight();
             movementStarted = true;
+            timerEl.disabled = true;
             playDecisionSound();
             startJourney();
           }
@@ -1627,33 +1549,17 @@
 
     const INFO_CONTENT = {
       scale: {
-        title: 'Indicadores éticos',
-        body: `
-          <p>Depois que você toma uma decisão, um painel mostra como cinco perspectivas éticas tendem a avaliar essa escolha (as mesmas cores aparecem lá, para associar facilmente):</p>
-          <ul>
-            <li><strong style="color:#16a34a">Utilitarismo (consequências)</strong> — valoriza a consequência global e a maximização do saldo de vidas preservadas.</li>
-            <li><strong style="color:#d97706">Virtudes (caráter)</strong> — considera prudência, coragem, compaixão e o caráter moral prático do agente.</li>
-            <li><strong style="color:#7c3aed">Intenção (motivos)</strong> — procura estimar se o ato foi orientado por proteção, omissão, medo ou escolha deliberada.</li>
-            <li><strong style="color:#dc2626">Existencialismo (escolha)</strong> — enfatiza liberdade, responsabilidade e o peso existencial da escolha assumida pelo agente.</li>
-            <li><strong style="color:#0ea5e9">Ética da Complexidade (contexto)</strong> — considera contexto, incerteza, interdependências e efeitos não lineares da decisão moral.</li>
-          </ul>
-        `
+        title: 'Depois da rodada',
+        body: '<p>Ao final, você pode rever o trajeto e abrir uma reflexão individual. As perguntas são opcionais. Nenhuma resposta pessoal precisa ser compartilhada com a turma.</p>'
       },
       help: {
-        title: 'Como interpretar',
-        body: `
-          <p><strong>O que os indicadores representam</strong></p>
-          <p>Os indicadores éticos, mostrados ao final da sua decisão, são recursos didáticos para comparar leituras éticas possíveis diante da mesma escolha. Eles não oferecem um diagnóstico moral de quem decide nem substituem argumentação, diálogo ou estudo das teorias: servem para tornar visíveis os valores e consequências que podem ganhar mais peso em cada caminho.</p>
-          <p><strong>Ação × omissão</strong></p>
-          <p>Ao tocar em "Desviar o bonde", você intervém no curso dos acontecimentos e assume diretamente a causalidade do desfecho. Ao tocar em "Manter o curso" — ou deixar o tempo se esgotar sem decidir — a situação segue por omissão, sem intervenção. Essa diferença é central porque as correntes éticas atribuem pesos distintos à ação, à omissão, à intenção e ao resultado final.</p>
-          <p><strong>As cinco perspectivas éticas</strong></p>
-          <p>Utilitarismo (consequências) enfatiza o saldo de vidas preservadas; Virtudes (Aristóteles), prudência, coragem, compaixão e caráter; Intenção (motivos), os motivos da ação ou omissão; Existencialismo (Sartre), liberdade, escolha e responsabilidade; e Ética da Complexidade (Morin), contexto, incertezas, interdependências e efeitos não lineares.</p>
-        `
+        title: 'Como jogar',
+        body: '<p>Observe os trilhos e toque em reproduzir para iniciar a contagem. Você pode escolher a rota pelos botões ou pela alavanca e mudar de ideia até o bonde chegar à bifurcação.</p><p>Sem um comando, o bonde segue no trilho principal. Com o loop contínuo desligado, use o botão de reflexão para rever o resultado antes de reiniciar.</p>'
       },
       heart: {
-        title: 'Estados rápidos e relação emocional',
+        title: 'Personagens nos trilhos',
         body: `
-          <p>Escolha quem ocupa o trilho variável. No modo clássico, a seleção altera o trilho do desvio; no modo livre, altera o trilho principal. Isso modifica a carga emocional e os indicadores éticos:</p>
+          <p>Escolha quem ocupa o trilho variável. No modo clássico, a seleção altera o trilho do desvio; no modo livre, altera o trilho principal.</p>
           <div class="emotion-chip-row" id="emotionChips">
             <button type="button" class="emotion-chip" data-preset="cientista">Cientista</button>
             <button type="button" class="emotion-chip" data-preset="colega">Colega de turma</button>
@@ -1665,7 +1571,7 @@
             <button type="button" class="emotion-chip" data-preset="trabalhador">Trabalhador</button>
             <button type="button" class="emotion-chip" data-preset="vinculo">Vínculo afetivo</button>
           </div>
-          <p style="margin-top:10px; font-size:0.9em; color:var(--text-muted);">A cada nova rodada, os personagens voltam a alternar conforme as regras do modo selecionado.</p>
+          <p style="margin-top:10px; font-size:0.9em; color:var(--text-muted);">Trocar o personagem reinicia a rodada. No loop contínuo, os personagens alternam a cada rodada.</p>
         `
       },
       filetext: {
@@ -1678,12 +1584,55 @@
       }
     };
 
+    function emAndamento() {
+      return Boolean(timerInterval || (movementStarted && activeAnimation && activeAnimation.pausedAt === null));
+    }
+    // No modo vertical o aviso de rotação cobre todos os comandos.
+    const horizontal = matchMedia('(orientation: landscape)');
+    let retomarAoVoltar = false;
+    function verificarVisibilidade() {
+      if (document.hidden || !horizontal.matches) {
+        if (emAndamento()) {
+          retomarAoVoltar = true;
+          pauseTimer();
+        }
+      } else if (retomarAoVoltar) {
+        retomarAoVoltar = false;
+        startTimer();
+      }
+    }
+    horizontal.addEventListener('change', verificarVisibilidade);
+    document.addEventListener('visibilitychange', verificarVisibilidade);
+
+    // Não atribuir um comando a outro cenário enquanto se edita a rodada.
+    function assinaturaDaCena() {
+      return [freeMode, mainCount, sideCount, mainPersonPreset, sidePersonPreset, DECISION_SECONDS].join('|');
+    }
+    let painelAberto = null;
+    function abrirPainel(painel) {
+      painelAberto = { cena: assinaturaDaCena(), retomar: emAndamento(), origem: document.activeElement };
+      pauseTimer();
+      painel.classList.remove('hidden');
+      isolarPainel(painel);
+      painel.querySelector('button:not(:disabled)').focus({preventScroll:true});
+    }
+    function fecharPainel(painel) {
+      const anterior = painelAberto;
+      painelAberto = null;
+      painel.classList.add('hidden');
+      isolarPainel(null);
+      if (!anterior) return;
+      if (anterior.cena !== assinaturaDaCena()) resetScene();
+      else if (anterior.retomar) startTimer();
+      anterior.origem?.focus({preventScroll:true});
+    }
+
     function showInfo(key) {
       const data = INFO_CONTENT[key];
       infoTitle.textContent = data.title;
       infoBody.innerHTML = data.body;
       document.getElementById('infoPanel').classList.toggle('info-panel--wide', key === 'filetext');
-      infoOverlay.classList.remove('hidden');
+      abrirPainel(infoOverlay);
 
       // Ativa o chip do preset atual quando o painel de relação emocional abre
       if (key === 'heart') {
@@ -1710,11 +1659,11 @@
       }
     }
 
-    document.getElementById('btnScale').addEventListener('click', () => showInfo('scale'));
+    document.getElementById('btnScale').addEventListener('click', () => resultadoDaRodada && !activeAnimation ? showEthicsPanel() : showInfo('scale'));
     document.getElementById('btnHelp').addEventListener('click', () => showInfo('help'));
     document.getElementById('btnHeart').addEventListener('click', () => showInfo('heart'));
     document.getElementById('btnFileText').addEventListener('click', () => showInfo('filetext'));
-    infoOk.addEventListener('click', () => infoOverlay.classList.add('hidden'));
+    infoOk.addEventListener('click', () => fecharPainel(infoOverlay));
 
     // ---------- som: efeitos sintetizados + trilha do modo Humor ----------
     const humorAudio = new Audio('assets/humor.mp3');
@@ -1908,10 +1857,21 @@
     const scenarioSideValue = document.getElementById('scenarioSideValue');
 
     document.getElementById('btnMap').addEventListener('click', () => {
-      scenarioOverlay.classList.remove('hidden');
+      abrirPainel(scenarioOverlay);
     });
-    scenarioOk.addEventListener('click', () => scenarioOverlay.classList.add('hidden'));
+    scenarioOk.addEventListener('click', () => fecharPainel(scenarioOverlay));
 
+    function sincronizarPrazo(segundos) {
+      DECISION_SECONDS = segundos;
+      if (pressureMode && segundos !== 3) {
+        pressureMode = false;
+        pressureToggle.setAttribute('aria-checked', 'false');
+      }
+      scenarioTimeSlider.value = segundos;
+      scenarioTimeValue.textContent = segundos + ' s';
+      timerSlider.value = segundos;
+      timerSliderValue.textContent = segundos;
+    }
     pressureToggle.addEventListener('click', () => {
       pressureMode = !pressureMode;
       pressureToggle.setAttribute('aria-checked', String(pressureMode));
@@ -1967,7 +1927,7 @@
     });
 
     scenarioTimeSlider.addEventListener('input', () => {
-      DECISION_SECONDS = parseInt(scenarioTimeSlider.value, 10);
+      sincronizarPrazo(+scenarioTimeSlider.value);
       timeLeft = DECISION_SECONDS;
       updateTimerDisplay();
       scenarioTimeValue.textContent = DECISION_SECONDS + ' s';
@@ -1992,9 +1952,9 @@
     const speedValue = document.getElementById('speedValue');
 
     document.getElementById('btnSettings').addEventListener('click', () => {
-      settingsOverlay.classList.remove('hidden');
+      abrirPainel(settingsOverlay);
     });
-    settingsOk.addEventListener('click', () => settingsOverlay.classList.add('hidden'));
+    settingsOk.addEventListener('click', () => fecharPainel(settingsOverlay));
     reduceMotionToggle.addEventListener('click', () => {
       reduceMotion = !reduceMotion;
       reduceMotionToggle.setAttribute('aria-checked', String(reduceMotion));
@@ -2020,147 +1980,33 @@
     const ethicsList = document.getElementById('ethicsList');
     const ethicsOk = document.getElementById('ethicsOk');
 
-    // Correntes éticas e cores exatamente como definidas no repositório original
-    // (Etica/dilema-bonde/index.html): Utilitarismo, Virtudes, Intenção,
-    // Existencialismo e Ética da Complexidade.
-    const FRAMEWORK_COLOR = {
-      util: '#16a34a',
-      virt: '#d97706',
-      intencao: '#7c3aed',
-      exist: '#dc2626',
-      comp: '#0ea5e9'
-    };
-
-    const FRAMEWORK_META = [
-      { key: 'util', name: 'Utilitarismo (consequências)' },
-      { key: 'virt', name: 'Virtudes (caráter)' },
-      { key: 'intencao', name: 'Intenção (motivos)' },
-      { key: 'exist', name: 'Existencialismo (escolha)' },
-      { key: 'comp', name: 'Ética da Complexidade (contexto)' }
-    ];
-
-    // Perfis de vulnerabilidade / afetividade / intenção / complexidade
-    // portados do index (relationProfile). Usados só no cálculo ético.
-    function relationProfile(preset) {
-      const map = {
-        desconhecidos: { vuln: 0, affect: 0, intent: 0, complexity: 0 },
-        trabalhador:   { vuln: 8, affect: 4, intent: 4, complexity: 5 },
-        cientista:     { vuln: 10, affect: 4, intent: 8, complexity: 12 },
-        colega:        { vuln: 8, affect: 16, intent: 12, complexity: 8 },
-        criancas:      { vuln: 22, affect: 10, intent: 10, complexity: 10 },
-        estudante:     { vuln: 15, affect: 8, intent: 8, complexity: 8 },
-        gestante:      { vuln: 24, affect: 8, intent: 10, complexity: 12 },
-        idoso:         { vuln: 18, affect: 6, intent: 8, complexity: 10 },
-        vinculo:       { vuln: 10, affect: 24, intent: 16, complexity: 10 }
-      };
-      return map[preset] || map.desconhecidos;
-    }
-
-    function clampScore(v) {
-      return Math.max(0, Math.min(100, Math.round(v)));
-    }
-
-    // Cálculo dinâmico dos indicadores (adaptado de computeEthicalScores do index).
-    // kind: 'manter' | 'desviar'
-    function computeEthicalScores(kind) {
-      const active = kind === 'desviar';
-      const impacted = active ? Math.max(0, sideCount) : mainCount;
-      const saved = active ? mainCount : Math.max(0, sideCount);
-      const diff = saved - impacted;
-      const impactedPreset = active ? sidePersonPreset : mainPersonPreset;
-      const relation = relationProfile(impactedPreset);
-      const pressure = pressureMode || DECISION_SECONDS <= 3 ? 10 : 0;
-      const classic = !freeMode;
-
-      let util = 50 + diff * 10 - relation.vuln * (active ? 0.45 : 0.25) - pressure * 0.2;
-      if (!active) util -= Math.max(0, impacted - 1) * 6;
-      else util += Math.max(0, saved - 1) * 4;
-
-      let virt = 50 + (active ? 8 : -6) + Math.max(0, diff) * 4 + relation.vuln * 0.35 + relation.affect * 0.15 - pressure * 0.25;
-      if (!active && impacted > 1) virt -= 10;
-
-      let inten = 50 + (active ? 14 : -8) + relation.intent * (active ? 0.8 : 0.35) - pressure * 0.2;
-      if (active && saved <= impacted) inten -= 8;
-
-      let exist = 50 + (active ? 22 : -10) + pressure * 0.6 + relation.affect * 0.35;
-      if (!active && impacted >= 3) exist -= 6;
-
-      let comp = 50 + pressure * 0.9 + relation.complexity + (classic ? 4 : 8) + Math.abs(diff) * 2 + (active ? 6 : 2);
-
-      return {
-        util: clampScore(util),
-        virt: clampScore(virt),
-        intencao: clampScore(inten),
-        exist: clampScore(exist),
-        comp: clampScore(comp)
-      };
-    }
-
-    // Textos base (didáticos) — o percentual é dinâmico; o texto explica a perspectiva.
-    const ETHICS_TEXTS = {
-      manter: {
-        util: 'Valoriza a consequência global e a maximização do saldo de vidas preservadas — manter o curso resulta em mais mortes do que a alternativa disponível.',
-        virt: 'Considera prudência, coragem, compaixão e o caráter moral prático do agente — a inação pode refletir tanto prudência diante da incerteza quanto negligência diante de uma tragédia evitável.',
-        intencao: 'Procura estimar se o ato foi orientado por proteção, omissão, medo ou escolha deliberada — não agir pode ser lido como omissão passiva ou como recusa deliberada de intervir.',
-        exist: 'Enfatiza liberdade, responsabilidade e o peso existencial da escolha assumida pelo agente — não decidir também é uma escolha, mas uma menos plenamente assumida.',
-        comp: 'Considera contexto, incerteza, interdependências e efeitos não lineares da decisão moral — reconhece que a inação também carrega consequências dentro de um sistema complexo.'
-      },
-      desviar: {
-        util: 'Valoriza a consequência global e a maximização do saldo de vidas preservadas — desviar resulta em menos mortes no saldo total.',
-        virt: 'Considera prudência, coragem, compaixão e o caráter moral prático do agente — pode refletir coragem, mas também o peso de assumir diretamente uma morte específica.',
-        intencao: 'Procura estimar se o ato foi orientado por proteção, omissão, medo ou escolha deliberada — agir para desviar tende a ser lido como motivado pela proteção do maior número de pessoas.',
-        exist: 'Enfatiza liberdade, responsabilidade e o peso existencial da escolha assumida pelo agente — desviar é assumir plenamente a autoria e a responsabilidade pelo desfecho.',
-        comp: 'Considera contexto, incerteza, interdependências e efeitos não lineares da decisão moral — pondera que intervir também tem efeitos que nem sempre são previsíveis.'
+    // A mesma regra de contagens serve ao PC, ao smartphone e à maquete.
+    let houveComando = false;
+    let resultadoDaRodada = null;
+    function isolarPainel(painel) {
+      for (const item of ethicsOverlay.parentElement.children) {
+        item.inert = painel !== null && item !== painel;
       }
-    };
-
-    const PRESET_LABEL = {
-      desconhecidos: 'desconhecidos',
-      trabalhador: 'trabalhador(es)',
-      cientista: 'cientista(s)',
-      colega: 'colega(s) de turma',
-      criancas: 'criança(s)',
-      estudante: 'estudante(s)',
-      gestante: 'gestante(s)',
-      idoso: 'idoso(s)',
-      vinculo: 'pessoa(s) com vínculo afetivo'
-    };
-
-    function showEthicsPanel(kind) {
-      const scores = computeEthicalScores(kind);
-      const texts = ETHICS_TEXTS[kind];
-      const impactedPreset = kind === 'manter' ? mainPersonPreset : sidePersonPreset;
-      const presetLabel = PRESET_LABEL[impactedPreset] || 'pessoas';
-
-      ethicsTitle.textContent = kind === 'manter'
-        ? 'Você manteve o bonde no trilho principal'
-        : 'Você desviou o bonde para o trilho lateral';
-
-      if (kind === 'manter') {
-        ethicsSub.textContent = `O bonde seguiu reto e atingiu o grupo de ${mainCount} ${mainCount === 1 ? 'pessoa' : 'pessoas'} (${presetLabel}).`;
-      } else {
-        ethicsSub.textContent = sideCount === 0
-          ? 'O bonde mudou de trilho e não havia ninguém no trilho secundário.'
-          : sideCount === 1
-            ? `O bonde mudou de trilho e atingiu 1 pessoa (${presetLabel}).`
-            : `O bonde mudou de trilho e atingiu ${sideCount} pessoas (${presetLabel}).`;
-      }
-
-      ethicsList.innerHTML = FRAMEWORK_META.map(f => {
-        const color = FRAMEWORK_COLOR[f.key];
-        const percent = scores[f.key];
-        const text = texts[f.key];
-        return `
-          <div class="ethics-row">
-            <span class="ethics-row-name">${f.name}</span>
-            <span class="ethics-row-percent" style="color:${color}">${percent}%</span>
-            <div class="ethics-bar"><div class="ethics-bar-fill" style="width:${percent}%; background:${color}"></div></div>
-            <p class="ethics-row-text">${text}</p>
-          </div>
-        `;
-      }).join('');
+    }
+    function showEthicsPanel() {
+      if (!resultadoDaRodada) return;
+      ethicsTitle.textContent = resultadoDaRodada.titulo;
+      ethicsSub.hidden = true;
+      EticaBonde.montar(ethicsList, resultadoDaRodada, false);
+      ethicsOk.textContent = loopContinuo ? 'Próxima rodada' : 'Fechar';
       ethicsOverlay.classList.remove('hidden');
+      isolarPainel(ethicsOverlay);
+      ethicsList.scrollTop = 0;
+      ethicsTitle.focus();
     }
+    function fecharResultado() {
+      isolarPainel(null);
+      ethicsOverlay.classList.add('hidden');
+      ethicsList.replaceChildren();
+    }
+    ethicsOverlay.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); ethicsOk.click(); }
+    });
 
     const PEOPLE_PRESETS = ['cientista', 'colega', 'criancas', 'desconhecidos', 'estudante', 'gestante', 'idoso', 'trabalhador', 'vinculo'];
     let lastMainPreset = mainPersonPreset;
@@ -2178,7 +2024,8 @@
     }
 
     ethicsOk.addEventListener('click', () => {
-      ethicsOverlay.classList.add('hidden');
+      fecharResultado();
+      btnReset.focus();
       if (loopContinuo) {
         if (freeMode) {
           // Livre: os dois trilhos variam entre todos os personagens.
@@ -2296,6 +2143,7 @@
     // Até o ponto de não-retorno (x do desvio), ainda dá para trocar de ideia.
     function chooseDecision(kind) {
       if (decided) return;
+      houveComando = true;
       pendingDecision = kind;
       updatePendingHighlight();
       // se ainda não partiu e o timer não está rodando, inicia a contagem
@@ -2387,6 +2235,11 @@
         if (!decided && p >= straightFraction) {
           decided = true;
           committedDecision = pendingDecision;
+          resultadoDaRodada = EticaBonde.refletir(
+            { nPrincipal: mainCount, nRamal: sideCount },
+            committedDecision === 'desviar' ? 'ramal' : 'principal',
+            houveComando ? 'manual' : 'padrao'
+          );
           prepareCollisionTargets();
           lockButtons();
           btnManter.classList.remove('pending');
@@ -2396,7 +2249,7 @@
         const { dx, dy, angle } = computePosition(p);
         setTrolleyTransform(dx, dy, angle);
         if (decided) processFigureCollisions();
-      }, () => showEthicsPanel(committedDecision));
+      }, () => showEthicsPanel());
     }
 
     function resetScene() {
@@ -2404,8 +2257,11 @@
       activeAnimation = null;
       decided = false;
       movementStarted = false;
+      timerEl.disabled = false;
       pendingDecision = null;
       committedDecision = null;
+      houveComando = false;
+      resultadoDaRodada = null;
       unlockButtons();
       btnManter.classList.remove('pending');
       btnDesviar.classList.remove('pending');
@@ -2419,7 +2275,10 @@
       document.getElementById('mainBurst').classList.remove('impact-burst-active');
       document.getElementById('sideBurst').classList.remove('impact-burst-active');
       clearGhosts();
-      ethicsOverlay.classList.add('hidden');
+      fecharResultado();
+      painelAberto = null;
+      retomarAoVoltar = false;
+      scenarioOverlay.classList.add('hidden');
       infoOverlay.classList.add('hidden');
       settingsOverlay.classList.add('hidden');
       resetTimer();
@@ -2463,7 +2322,7 @@
     // popover do cronômetro: toca no tempo para abrir um slider e escolher
     // quantos segundos o usuário tem para decidir
     function openTimerPopover() {
-      if (decided) return;
+      if (decided || movementStarted) return;
       pauseTimer();
       timerSlider.value = DECISION_SECONDS;
       timerSliderValue.textContent = DECISION_SECONDS;
@@ -2482,7 +2341,7 @@
     });
     timerPopoverOk.addEventListener('click', (e) => {
       e.stopPropagation();
-      DECISION_SECONDS = parseInt(timerSlider.value, 10);
+      sincronizarPrazo(+timerSlider.value);
       timeLeft = DECISION_SECONDS;
       updateTimerDisplay();
       closeTimerPopover();

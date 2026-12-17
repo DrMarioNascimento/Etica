@@ -293,6 +293,7 @@ body[data-fase="noite"] .aba-hora {
   background: var(--sol-2); transform-origin: left;
   animation: esgota var(--janela, 15s) linear forwards;
 }
+.segundos-consulta { white-space: nowrap; font-variant-numeric: tabular-nums; }
 @keyframes esgota { to { transform: scaleX(0); } }
 
 .arco-capa { display: block; width: 100%; max-width: 420px; height: auto; margin: 4px 0 16px; overflow: visible; }
@@ -632,6 +633,7 @@ details.conceito.mini { margin-top: 6px; }
 .folha svg.grafico { max-width: 100%; }
 .folha * { animation: none !important; }
 @media print {
+  [data-pessoal], #salvar, .botao-i { display: none !important; }
   body.imprimindo > *:not(#folha) { display: none !important; }
   body.imprimindo { background: #fff !important; display: block; min-height: 0; }
   body.imprimindo #folha { position: static; width: auto; padding: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -768,3 +770,35 @@ svg.radar-etico { max-width: 370px; overflow: hidden; }
 .opcoes-cena > .btn.entra { animation-delay: 0s; }
 .opcoes-cena > .btn, .opcoes-cena > .info, .opcoes-cena > .sem-tempo { margin: 0; }
 @media (min-width: 1600px) { .opcoes-cena { gap: 24px; } }
+
+/* Decisões no telefone. A consulta ocupa uma das posições comuns. */
+.cena-grade > *, .opcoes-cena > * { min-width: 0; }
+.cena-grade button, .cena-grade .info { scroll-margin-top: 88px; }
+.pessoal { border-top: 4px solid var(--petroleo); }
+.decisao .conceito > summary,
+.pessoal .conceito > summary { min-height: 44px; align-content: center; cursor: pointer; }
+.decisao details.conceito { margin-top: 14px; }
+@media (max-width: 899px), (max-height: 640px) {
+  main:has(.cena-grade) {
+    max-width: 1080px;
+    padding: 9px max(12px, env(safe-area-inset-right)) 20px max(12px, env(safe-area-inset-left));
+  }
+  .cena-grade .pagina { padding: 19px 14px 13px 24px; margin-bottom: 15px; }
+  .cena-grade .cena-texto { font-size: 1rem; line-height: 1.37; }
+  .cena-grade h2 { font-size: 1.37rem; margin-bottom: 8px; }
+  .cena-grade .etiqueta { margin-bottom: 8px; padding: 3px 10px; }
+  .opcoes-cena { gap: 11px; }
+  .opcoes-cena > button.btn { padding: 7px 10px; font-size: .965rem; line-height: 1.26; border-radius: 12px; }
+}
+@media (min-width: 690px) and (max-height: 640px) {
+  .topo:has(.topo-dia) { padding-block: max(3px, env(safe-area-inset-top)) 5px; }
+  .topo-dia .hora { font-size: 1.35rem; }
+  .topo-dia .arco-caixa { height: 30px; }
+  .topo-dia .passos { margin-top: 3px; }
+  .cena-grade { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; align-items: start; }
+  .cena-grade .lado { padding-top: 2px; }
+  .cena-grade .pagina { margin-bottom: 0; }
+  .cena-grade .cena-texto { font-size: .942rem; }
+  .opcoes-cena { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .opcoes-cena > button.btn { padding: 6px 9px; font-size: .9375rem; }
+}

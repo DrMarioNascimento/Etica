@@ -284,7 +284,9 @@ export interface GameState {
   mood: Partial<Record<StageId, string>>
   /** Parada em que cada relato foi dado (4 e 5 pontos repetem a etapa). */
   moodStop?: Partial<Record<StageId, number>>
+  /** Legado das partidas salvas. Anotações novas existem só na tela de cada participante. */
   reflections: Record<string, string>
+  boatSummary?: { version: number; text: string }
   summaryStage: StageId | null
   outcome: Outcome | null
   nextId: number

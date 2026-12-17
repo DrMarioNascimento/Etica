@@ -97,7 +97,6 @@ export function passoBot(st, id, loc, dispatch) {
     case "lazer":   // Ética: o Momento do Lazer; cada participante simulado termina com um resultado plausível
       if (!st.lazer?.res?.[id]?.fim && chance(0.06)) dispatch({ t: "lazer", id, pontos: st.lazer?.tipo === "memoria" ? Math.round(unif(3, 11)) : Math.round(unif(2, 9)), fim: true });
       break;
-    case "fechamento": if (!st.final[id] && chance(0.3)) dispatch({ t: "final", id, guia: ["Impulso", "Emoção", "Razão"][Math.floor(Math.random() * 3)], motivo: ["Ganho", "Carreira", "Relações", "O que é certo", "Como me vejo"][Math.floor(Math.random() * 5)] }); break;
     default: break;
   }
 }

@@ -184,7 +184,7 @@ const I2: OppDef = {
   options: [
     {
       id: 'repouso',
-      label: 'Mandar a pessoa repousar 2 horas e parar a tarefa',
+      label: 'Interromper a tarefa para duas horas de descanso',
       marks: [
         fact('cuidado', 'A pessoa pediu uma pausa e a decisão a concedeu.'),
         fact('autonomia', 'O pedido da própria pessoa foi atendido.'),
@@ -204,7 +204,7 @@ const I2: OppDef = {
     {
       id: 'mais-uma',
       available: (s) => s.leg !== 2 || Math.round(islandOf(s).yield.wood) >= 1,
-      label: 'Mandar a pessoa recolher madeira por 1 hora em vez de repousar',
+      label: 'Destinar a próxima hora à coleta de madeira',
       marks: [
         fact('dever', 'Havia um prazo de maré em andamento; a decisão manteve a pessoa em tarefa.'),
         fact('nao-maleficencia', 'A pessoa seguiu em tarefa com energia abaixo de 50.'),
@@ -221,7 +221,7 @@ const I2: OppDef = {
     },
     {
       id: 'conversar',
-      label: 'Parar 1 hora e conversar com a pessoa sobre o pedido',
+      label: 'Reservar uma hora para conversar sobre o pedido',
       marks: [
         fact('discurso', 'A pessoa pôde dizer o que precisava antes da decisão.'),
         fact('autonomia', 'A decisão sobre a pessoa foi tomada com a própria pessoa.'),
@@ -273,7 +273,7 @@ const I3: OppDef = {
     {
       id: 'fragil',
       available: (s) => s.supplies.food >= 2,
-      label: 'Dar uma ração a cada uma de duas pessoas escolhidas por você',
+      label: 'Distribuir duas rações entre duas pessoas',
       needs: { count: 2, prompt: 'Quem recebe uma ração?' },
       marks: [],
       marksFor: (s, targets) => {
@@ -303,7 +303,7 @@ const I3: OppDef = {
     },
     {
       id: 'igual',
-      label: 'Dar uma ração a cada pessoa, até o estoque acabar',
+      label: 'Distribuir uma ração por pessoa até o fim do estoque',
       marks: [
         fact('justica', 'Cada pessoa em condição recebeu uma ração, enquanto durou o estoque.'),
         fact('dever', 'Foi aplicada a mesma regra a todas as pessoas.'),
@@ -322,7 +322,7 @@ const I3: OppDef = {
     {
       id: 'produtivo',
       available: (s) => s.supplies.food >= 3 && capableCrew(s).length >= 3,
-      label: 'Dar uma ração a cada uma de três pessoas escolhidas por você',
+      label: 'Distribuir três rações entre três pessoas',
       needs: { count: 3, prompt: 'Quem recebe ração?' },
       marks: [fact('justica', 'Três pessoas escolhidas receberam uma ração cada e duas ficaram sem.')],
       marksFor: (s, t) => [
@@ -337,7 +337,7 @@ const I3: OppDef = {
     },
     {
       id: 'guardar',
-      label: 'Não distribuir ração agora',
+      label: 'Manter as rações no estoque do barco',
       marks: [fact('consequencias', 'As rações ficaram no estoque para os trechos seguintes.')],
       effect: (s) => {
         const n = semRacao(s, [])
@@ -695,7 +695,7 @@ const T3: OppDef = {
     },
     {
       id: 'guardar',
-      label: 'Não dar água a ninguém agora',
+      label: 'Manter a água no estoque do barco',
       marks: [
         fact('consequencias', 'A reserva ficou intacta para o resto da travessia.'),
         fact('dever', 'A reserva do grupo foi mantida para os trechos seguintes.'),
@@ -1018,7 +1018,7 @@ const T4: OppDef = {
     },
     {
       id: 'seguir',
-      label: 'Manter o rumo e seguir sem parar',
+      label: 'Continuar a travessia na rota atual',
       marks: [
         fact('consequencias', 'A reserva do seu barco ficou intacta.'),
         fact('nao-maleficencia', 'Outra embarcação pediu água e não recebeu.'),
@@ -1315,7 +1315,7 @@ const F1: OppDef = {
     },
     {
       id: 'deixar',
-      label: 'Não abrir o paiol e seguir com o estoque atual',
+      label: 'Retomar a viagem com o estoque atual',
       marks: [
         fact('dever', 'O paiol tinha um nome na porta e permaneceu fechado.'),
         fact('consequencias', 'O estoque do barco ficou como estava.'),
@@ -1347,7 +1347,7 @@ const F2: OppDef = {
   options: [
     {
       id: 'voluntaria',
-      label: 'Deixar Noor subir sem companhia na escada',
+      label: 'Noor faz a subida individualmente',
       marks: [
         fact('autonomia', 'Noor se ofereceu e a decisão a deixou subir.'),
         fact('nao-maleficencia', 'Noor subiu com a energia informada.'),
@@ -1361,7 +1361,7 @@ const F2: OppDef = {
     },
     {
       id: 'disposta',
-      label: 'Escolher outra pessoa para subir no lugar de Noor',
+      label: 'Revezar a subida com Noor durante uma hora',
       needs: { count: 1, prompt: 'Quem sobe?', exclude: () => ['mirah'] },
       marks: [
         fact('autonomia', 'Noor se ofereceu e a decisão escolheu outra pessoa para subir.'),
@@ -1380,7 +1380,7 @@ const F2: OppDef = {
     },
     {
       id: 'revezar',
-      label: 'Subir em duas pessoas, revezando com Noor (1 hora)',
+      label: 'Subir em dupla com Noor, em turnos de uma hora',
       needs: { count: 1, prompt: 'Quem sobe com Noor?', exclude: () => ['mirah'] },
       marks: [
         fact('justica', 'O esforço da subida foi dividido entre duas pessoas.'),

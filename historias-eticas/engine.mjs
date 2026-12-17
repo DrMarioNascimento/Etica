@@ -1,3 +1,4 @@
+import {acompanhamento} from './acoes.mjs?v=1';
 import * as base from './story.mjs?v=4';
 import {situationMap as baseMap} from './maps.mjs?v=4';
 import {assessDecision as baseAssessment} from './assessment.mjs?v=4';
@@ -29,14 +30,19 @@ function delayedChapter(s,index,decisions,order){
  [a.repair,harm?a.repairEffect:a.safeEffect,'A resposta enfrenta os efeitos conhecidos, preserva os fatos e estabelece compromissos com as pessoas afetadas.'],
  [a.avoid,a.avoidEffect,'A medida desloca a atenção do que as pessoas precisam para a conveniência ou a imagem de quem decidiu.'],
  [a.delegate,a.delegateEffect,'A responsabilidade pelo que foi feito exige esclarecimento e acompanhamento; transferi-la sem responder aos fatos não resolve o problema.']],shift);
- return chapterFrom({title:'Duas semanas depois',scene:harm?a.harm:a.safe,question:a.task,concept:'revisao',reference:(3-shift)%3,options,support:a.legacy,people:s.cast.map(c=>c[0]).join(', ')+': as necessidades e os efeitos narrados continuam em acompanhamento.'},index);
+ const c=chapterFrom({title:'Duas semanas depois',scene:harm?a.harm:a.safe,question:a.task,concept:'revisao',reference:(3-shift)%3,options,support:a.legacy,people:s.cast.map(c=>c[0]).join(', ')+': as necessidades e os efeitos narrados continuam em acompanhamento.'},index);
+ c.acompanhamento=!harm;
+ // Sem o incidente, o efeito precisa corresponder à conversa que de fato aconteceu.
+ if(!harm&&acompanhamento[s.id]){
+   c.choices.forEach((o,k)=>{if(k!==c.rubric.reference)o[1]=acompanhamento[s.id].retorno[k];});
  }
- const repairIndex=(3-((order+4)%3))%3,repaired=decisions[4]===repairIndex;
+ return c;
+ }
  const options=rotate([
  [a.prevent,'A nova medida tem responsáveis e passa a ser acompanhada. '+a.legacy,'A proposta muda condições que produziram o problema e permite verificar se os compromissos foram cumpridos.'],
  [a.shortcut,'A facilidade imediata mantém condições do problema. '+a.legacy,'A escolha repete o mecanismo que precisa ser revisto e não responde aos efeitos já conhecidos.'],
  [a.cosmetic,'A apresentação muda, mas as condições essenciais permanecem. '+a.legacy,'Uma mudança de aparência não substitui uma mudança na forma de agir e acompanhar.']],shift);
- return chapterFrom({title: /Três meses/.test(a.finalScene)?'Três meses depois':/Dois meses/.test(a.finalScene)?'Dois meses depois':'Um mês depois',scene:a.finalScene+' '+(repaired?'Os encaminhamentos anteriores estão registrados e precisam continuar sendo cumpridos.':'A resposta anterior deixou pendências com as pessoas afetadas. A nova proposta não as encerra.'),question:'Que mudança será assumida daqui em diante?',concept:'revisao',reference:(3-shift)%3,options,support:a.legacy,people:s.cast.map(c=>c[0]).join(', ')+': a continuidade das relações não depende apenas de encerrar o projeto.'},index);
+ return chapterFrom({title: /Três meses/.test(a.finalScene)?'Três meses depois':/Dois meses/.test(a.finalScene)?'Dois meses depois':'Um mês depois',scene:a.finalScene,question:'Que mudança será assumida daqui em diante?',concept:'revisao',reference:(3-shift)%3,options,support:a.legacy,people:s.cast.map(c=>c[0]).join(', ')+': a continuidade das relações não depende apenas de encerrar o projeto.'},index);
 }
 function newMap(index,choice,c){return [{label:'Situação conhecida',text:c.scene,kind:'facts'},{label:'Sua escolha confirmada',text:c.choices[choice][0],kind:'choice'},{label:'Pessoas afetadas',text:c.people,kind:'people'},{label:'Consequências na história',text:c.choices[choice][1],kind:'effects'},{label:c.theory.name,text:c.theory.text,kind:'theory'},{label:'O que segue adiante',text:c.pending[choice],kind:'pending'}];}
 function baseEpilogue(d){
@@ -56,10 +62,10 @@ export function getStory(id){
   if(i>=4)return delayedChapter(s,i,d,order);
   const c=chapterFrom(s.chapters[i],i);
   if(s.id==='mapa-caminho'&&i===3&&d[2]===0){
-   c.scene='O arquivo bruto que você decidiu publicar já foi copiado. Um colega identificou a casa e o horário de Cauê; outros passaram a esperá-lo para intimidá-lo. Marisa reorganizou seu trabalho para acompanhá-lo. O painel às famílias ainda será enviado e Olívia pode restringir o acesso e mudar o material. O dano inicial já aconteceu.';
+   c.scene='O arquivo bruto que você decidiu publicar já foi copiado. Um colega identificou a casa e o horário de Gilmar; outros passaram a esperá-lo para intimidá-lo. Marisa reorganizou seu trabalho para acompanhá-lo. O painel às famílias ainda será enviado e Olívia pode restringir o acesso e mudar o material.';
    c.choices=c.choices.map(o=>[...o]);
-   c.choices[0][1]='Olívia restringe o acesso e envia apenas o material revisto, mas as cópias anteriores continuam sendo uma preocupação. Cauê já foi intimidado e a família precisou mudar a rotina. A contenção reduz nova exposição; não desfaz a divulgação anterior.';
-   c.pending[0]='Acompanhar Cauê e a família, comunicar o incidente às instâncias responsáveis e tratar as cópias, os riscos e os prejuízos já produzidos.';
+   c.choices[0][1]='Olívia restringe o acesso e envia apenas o material revisto, mas as cópias anteriores continuam sendo uma preocupação. Gilmar já foi intimidado e a família precisou mudar a rotina. A contenção reduz nova exposição; não desfaz a divulgação anterior.';
+   c.pending[0]='Acompanhar Gilmar e a família, comunicar o incidente às instâncias responsáveis e tratar as cópias, os riscos e os prejuízos já produzidos.';
   }
   return c;
  };

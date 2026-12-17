@@ -24,10 +24,11 @@
       ['J', 'Justiça e equidade', 'examina como riscos e benefícios foram distribuídos']
     ]
   };
+  // As diferenças de ênfase aparecem na quantidade de consultas e na revisão final.
   const ENFASES = {
-    escuta: 'Ênfase deste episódio: escuta. Você pode consultar uma fonte a mais, e o mapa de atores abre na hora de decidir.',
-    argumentacao: 'Ênfase deste episódio: argumentação. Justificar a decisão e responder à objeção fazem parte do caminho.',
-    reparacao: 'Ênfase deste episódio: reparação. O que fica em aberto e o contraponto pedem a sua resposta.'
+    escuta: 'De quem você ouviu a versão? Quem não teve oportunidade de falar?',
+    argumentacao: 'Que dado sustentou a decisão? O que poderia levar você a mudar de ideia?',
+    reparacao: 'Que efeito ainda pode ser reparado? Quem deveria participar desse próximo passo?'
   };
   const ORDEM_ENFASES = ['escuta', 'argumentacao', 'reparacao'];
   const ROTEIRO_OMISSAO = [
@@ -37,8 +38,8 @@
     'Existiam alternativas menos danosas?',
     'O encaminhamento foi adequado e acompanhado?'
   ];
-  const PASSOS_OL = ['O que desejo?', 'O que compreendi?', 'O que decidi?', 'O que pretendia?', 'O que aconteceu?', 'O que assumo?'];
-  const PASSOS_TC = ['Entrada', 'Exploração', 'Decisão', 'Consequência', 'Conselho', 'Contraponto', 'Capítulo 2', 'Fechamento'];
+  const PASSOS_OL = ['Entrada', 'Consultas', 'Decisão', 'Consequências', 'Reflexão'];
+  const PASSOS_TC = PASSOS_OL.slice(0, 4).concat('Capítulo 2', 'Reflexão');
 
   /* ---------- utilidades ---------- */
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -48,11 +49,21 @@
   function diaDoAno(d) { const ini = new Date(d.getFullYear(), 0, 0); return Math.floor((d - ini) / 86400000); }
   function topo() { try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); } }
 
-  function embaralhar(arr, semente) {
-    const a = arr.filter(o => o.id !== 'nao_sei'), fim = arr.filter(o => o.id === 'nao_sei');
-    let x = (semente * 9301 + 49297) % 233280;
-    for (let i = a.length - 1; i > 0; i--) { x = (x * 9301 + 49297) % 233280; const j = x % (i + 1); [a[i], a[j]] = [a[j], a[i]]; }
-    return a.concat(fim);
+  // Embaralha uma vez por conjunto sem alterar os dados nem os vínculos das opções.
+  function embaralhar(itens, chave) {
+    if (!S.ordens.has(chave)) {
+      const lista = itens.slice();
+      for (let i = lista.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [lista[i], lista[j]] = [lista[j], lista[i]];
+      }
+      S.ordens.set(chave, lista);
+    }
+    return S.ordens.get(chave);
+  }
+  function rotulo(o, grupo) {
+    const chave = [S.caso.id, grupo === 'cap2' ? '' : S.papel.id, grupo, o.id].join('/');
+    return window.REDACAO_CASOS?.[chave] || o.texto;
   }
 
   /* ---------- memória do navegador ---------- */
@@ -60,7 +71,7 @@
   function ler() {
     try { return JSON.parse(localStorage.getItem(CHAVE)) || {}; } catch (e) { return {}; }
   }
-  function gravar(m) { try { localStorage.setItem(CHAVE, JSON.stringify(m)); } catch (e) { /* sem memória: a roda segue sozinha */ } }
+  function gravar(m) { try { localStorage.setItem(CHAVE, JSON.stringify(m)); return true; } catch (e) { return false; } }
   function memoria() {
     const m = ler();
     m.visitados = m.visitados || [];
@@ -108,6 +119,7 @@
   function motivoDaRoda(caso, persp, m) {
     const p = papelDe(caso, persp.papel);
     const ja = m.visitados.some(v => v.startsWith(caso.id + '|'));
+    if (m.visitados.includes(chavePersp(caso.id, persp))) return 'Você volta a este caso como ' + p.nome + '.';
     if (persp.modo === 'tc') return `Desta vez você acompanha a história em dois capítulos, como ${p.nome}. ${ja ? 'Você já esteve neste caso; agora vai ver o que as decisões produzem depois.' : 'As decisões voltam no capítulo seguinte.'}`;
     if (p.recebe) return `Desta vez você entra como ${p.nome}: ${ja ? 'você ainda não viveu este caso pelo lado de quem recebe a decisão.' : 'o lado de quem recebe a decisão.'}`;
     return `Desta vez você entra como ${p.nome}${ja ? ', um lugar que você ainda não ocupou neste caso.' : '.'}`;
@@ -139,11 +151,13 @@
     const n = B32.indexOf(s[0]);
     const corpo = s.slice(1, -1);
     const soma = B32.indexOf(s[s.length - 1]);
+    if (n < 1 || n > 6 || corpo.length !== Math.ceil(n * 8 / 5)) return null;
     let bits = '';
     for (const ch of corpo) { const v = B32.indexOf(ch); if (v < 0) return null; bits += v.toString(2).padStart(5, '0'); }
     const bytes = [];
     for (let i = 0; i < n; i++) bytes.push(parseInt(bits.slice(i * 8, i * 8 + 8), 2));
-    if (bytes.some(isNaN) || bytes.reduce((a, b) => a + b, 0) % 32 !== soma) return null;
+    if (/1/.test(bits.slice(n * 8)) || bytes.some(b => b >= CASOS.length * 4) ||
+        bytes.reduce((a, b) => a + b, 0) % 32 !== soma) return null;
     return bytes.map(b => {
       const caso = CASOS[Math.floor(b / 4)];
       if (!caso) return null;
@@ -158,9 +172,8 @@
     S = {
       caso, persp, modo: persp.modo, papel: papelDe(caso, persp.papel), enfase, k,
       params: sortearParametros(caso, k),
-      impulso: null, consultadas: [], tarefa: null, caminho: [], marcas: [],
-      justificativas: [], intencao: null, desfecho: null, replica: null, mudaria: null, porqueMudaria: '',
-      cap2: null, assumo: '', tc: { proteger: '', custo: '', reduzir: '' }, carimbo: 'EM ABERTO'
+      impulso: null, consultadas: [], ordens: new Map(), caminho: [], marcas: [],
+      desfecho: null, cap2: null, carimbo: 'EM ABERTO'
     };
     const m = memoria();
     S.motivo = motivoDaRoda(caso, persp, m);
@@ -172,14 +185,17 @@
   }
   const consultaveis = () => fontesDoPapel().filter(f => f.natureza !== 'interpretei');
   const leiturasProprias = () => fontesDoPapel().filter(f => f.natureza === 'interpretei');
-  const corrigiu = f => [].concat(f.corrigida_por || []).some(id => S.consultadas.includes(id));
   const maxConsultas = () => (S.papel.consultas_max || 3) + (S.enfase === 'escuta' ? 1 : 0);
 
   function passos(i) {
     const lista = S && S.modo === 'tc' ? PASSOS_TC : PASSOS_OL;
-    stepsEl.innerHTML = S ? lista.map((t, j) => `<li class="${j < i ? 'done' : j === i ? 'current' : ''}">${esc(t)}</li>`).join('') : '';
+    document.body.classList.toggle('em-jogo', Boolean(S));
+    document.getElementById('atalhos').hidden = Boolean(S);
+    stepsEl.setAttribute('aria-label', i >= 0 ? 'Etapa ' + (i + 1) + ' de ' + lista.length : 'Etapas');
+    stepsEl.innerHTML = S && i >= 0 ? lista.map((t, j) => `<li class="${j < i ? 'done' : j === i ? 'current' : ''}" ${j === i ? 'aria-current="step"' : ''}><span>${j + 1}/${lista.length} · </span>${esc(t)}</li>`).join('') : '';
     /* progressão explicativa: uma janela por etapa (guia.js + guia-etapas.js) */
-    if (window.guiarCasos) window.guiarCasos(S ? S.modo : null, i);
+    if (i === -2) window.guiaCasosEticos?.sem();
+    else if (window.guiarCasos) window.guiarCasos(S ? S.modo : null, i);
   }
   function marca() {
     document.getElementById('brandTitle').textContent = S ? S.caso.titulo : 'Entre o impulso e a escolha';
@@ -187,20 +203,31 @@
   }
 
   /* ---------- envelope (registro da investigação) ---------- */
+  function recuperarCaso() {
+    const contexto = (S.caso.parametros || []).map(p => p.opcoes.find(o => o.valor === S.params[p.id]))
+      .filter(Boolean).map(o => '<p>' + esc(o.texto) + '</p>').join('');
+    return `<details class="ficha"><summary>Rever a situação e as consultas (${S.consultadas.length})</summary>
+      <p>${esc(S.caso.situacao)}</p>${contexto}
+      <p><b>${esc(S.papel.nome)}</b> · ${esc(S.papel.apresentacao)}</p>
+      ${S.papel.fala ? '<p>' + esc(S.papel.fala) + '</p>' : ''}
+      ${envelope()}</details>`;
+  }
+
   function envelope(opts) {
     opts = opts || {};
     const cons = S.consultadas.map(id => S.caso.fontes.find(f => f.id === id)).filter(Boolean);
     const vistas = cons.filter(f => f.natureza === 'vi');
     const ouvidas = cons.filter(f => f.natureza === 'ouvi');
     const linhas = arr => arr.length ? arr.map(t => `<div class="nb-entry">${t}</div>`).join('') : '<div class="nb-empty">Ainda não investigado.</div>';
-    const fatos = vistas.map(f => esc(f.texto));
-    const vozes = ouvidas.map(f => esc(f.texto));
-    const resp = S.tarefa ? S.caso.piso.map(esc) : [];
+    const registro = f => `<b class="nb-origin">${esc(f.quem)}</b>${esc(f.texto)}`;
+    const fatos = vistas.map(registro);
+    const vozes = ouvidas.map(registro);
+    const resp = opts.final ? S.caso.piso.map(esc) : [];
     const abertas = leiturasProprias().map(f => {
-      const corrigida = corrigiu(f);
-      return corrigida ? `<s>${esc(f.texto)}</s> <span class="nb-fix">Corrigida pelo que você ouviu depois.</span>` : `${esc(f.texto)} <span class="nb-fix">Ainda não conferida.</span>`;
+      if (!opts.final) return esc(f.texto);
+      const corrigida = [].concat(f.corrigida_por || []).some(id => S.consultadas.includes(id));
+      return corrigida ? `${esc(f.texto)} <span class="nb-fix">Compare com a fonte que você consultou.</span>` : `${esc(f.texto)} <span class="nb-fix">Ainda não conferida.</span>`;
     });
-    if (S.tarefa === 'nao_sei') abertas.push('Você registrou "não sei" na hora de compreender o caso.');
     if (S.desfecho && opts.final) abertas.push(esc(desfechoAtual().em_aberto));
     const rota = opts.rota ? `<div class="stamp stamp-rota">${esc(opts.rota)}</div>` : '';
     return `<div class="notebook envelope" aria-label="Registro da investigação">
@@ -212,8 +239,8 @@
       <div class="notebook-body">
         <div><div class="nb-section-label">Fatos observados</div><div class="nb-entries">${linhas(fatos)}</div></div>
         <div><div class="nb-section-label">Vozes envolvidas</div><div class="nb-entries">${linhas(vozes)}</div></div>
-        <div><div class="nb-section-label">Responsabilidades</div><div class="nb-entries">${linhas(resp)}</div></div>
-        <div><div class="nb-section-label">Questões em aberto</div><div class="nb-entries">${linhas(abertas)}</div></div>
+        ${opts.final ? `<div><div class="nb-section-label">Responsabilidades</div><div class="nb-entries">${linhas(resp)}</div></div>` : ''}
+        <div><div class="nb-section-label">Primeiras impressões${opts.final ? ' e questões em aberto' : ''}</div><div class="nb-entries">${linhas(abertas)}</div></div>
       </div>
     </div>`;
   }
@@ -233,11 +260,11 @@
       <div class="cast-desc">${esc(a.ouvido)}</div></div>`).join('')}</div>`);
   }
   function matriz(opcao) {
-    abrirModal(`<div class="kicker">Matriz intenção–meio–consequência</div><h2 class="professor-title" id="modalTitle">Antes de confirmar</h2>
-      <div class="matriz"><div><b>Intenção</b><p>O que você quer alcançar com esta escolha?</p></div>
+    abrirModal(`<div class="kicker">Matriz intenção–meio–consequência</div><h2 class="professor-title" id="modalTitle">Reveja a sua decisão</h2>
+      <div class="matriz"><div><b>Intenção</b><p>O que queria alcançar com essa escolha?</p></div>
       <div><b>Meio</b><p>${esc(opcao.texto)}</p></div>
-      <div><b>Consequências previsíveis</b><p>Quem ganha, quem perde e o que pode dar errado? Pense em ${esc(S.caso.mapa_atores.filter(a => /alta/i.test(a.exposicao)).map(a => a.nome).join(', ') || 'quem está mais exposto')}.</p></div></div>
-      <p class="source-guidance">Prever um efeito negativo não é o mesmo que querê-lo; mas quem prevê responde por tê-lo aceitado.</p>`);
+      <div><b>Consequências previsíveis</b><p>Quem ganhou, quem perdeu e o que era previsível? Pense em ${esc(S.caso.mapa_atores.filter(a => /alta/i.test(a.exposicao)).map(a => a.nome).join(', ') || 'quem está mais exposto')}.</p></div></div>
+      <p class="source-guidance">Quais efeitos só ficaram claros depois?</p>`);
   }
 
   /* ---------- telas ---------- */
@@ -300,16 +327,16 @@
       ${(c.parametros || []).map(par => { const op = par.opcoes.find(o => o.valor === S.params[par.id]); return op ? `<p class="lede param">${esc(op.texto)}</p>` : ''; }).join('')}
       <div class="papel-card"><div class="cast-role">Seu lugar: ${esc(p.papel)}</div><div class="cast-name">${esc(p.nome)}</div>
         <p class="cast-desc">${esc(p.apresentacao)}</p><p class="papel-fala">${esc(String(p.fala || '').replace(/^["“'”\s]+|["”'“\s]+$/g, ''))}</p></div>
-      ${tc && c.trajetoria.capitulo2 && c.trajetoria.capitulo2.pressao ? '' : ''}
-      <p class="enfase">${esc(ENFASES[S.enfase])}</p>
-      <h2 class="section-title">${tc ? 'Pressão do momento' : 'O que estou desejando?'}</h2>
-      <p class="source-guidance">${esc(p.impulso.pergunta)} Registre o primeiro impulso; ele volta no final.</p>
-      <div class="decision-grid">${p.impulso.opcoes.map((o, i) => `<button class="decision-card" type="button" data-imp="${esc(o.id)}"><span class="decision-letter">${String.fromCharCode(65 + i) || ''}</span><span class="decision-title">${esc(o.texto)}</span></button>`).join('')}</div>
+      <h2 class="section-title">Sua primeira reação</h2>
+      <p class="source-guidance">${esc(p.impulso.pergunta)}</p>
+      <div class="decision-grid">${embaralhar(p.impulso.opcoes, 'impulso').map((o, i) => `<button class="decision-card" type="button" data-imp="${esc(o.id)}"><span class="decision-letter">${String.fromCharCode(65 + i) || ''}</span><span class="decision-title">${esc(rotulo(o, 'impulso'))}</span></button>`).join('')}</div>
       <div class="btn-row"><button class="btn ghost" type="button" data-act="voltar">Voltar aos temas</button></div>
     </section>`;
     app.querySelectorAll('[data-imp]').forEach(b => b.addEventListener('click', () => {
-      S.impulso = p.impulso.opcoes.find(o => o.id === b.dataset.imp);
-      telaInvestigacao();
+      const escolha = p.impulso.opcoes.find(o => o.id === b.dataset.imp);
+      const texto = rotulo(escolha, 'impulso');
+      S.impulso = { ...escolha, texto, eco: texto === escolha.texto ? escolha.eco : '' };
+      telaInvestigacao(); topo();
     }));
     app.querySelector('[data-act=voltar]').addEventListener('click', telaTemas);
     topo();
@@ -323,8 +350,9 @@
     const fim = usadas >= max || usadas >= lista.length;
     app.innerHTML = `<section class="screen active">
       <div class="kicker">Investigação</div>
-      <h1 class="case-title">O que compreendi?</h1>
-      <p class="lede">Escolha com quem falar e o que ler. Você não tem tempo para tudo: cada consulta conta.</p>
+      <h1 class="case-title">O que você quer consultar?</h1>
+      <p class="lede">Cada fonte conta uma vez. Você pode decidir com o que já sabe.</p>
+      <div class="btn-row slim"><button class="btn" type="button" data-act="seguir">Ir à decisão</button></div>
       <div class="investig-layout">
         <div class="source-panel">
           <div class="investigation-meter"><span>Consultas</span><b>${usadas} de ${Math.min(max, lista.length)}</b></div>
@@ -332,45 +360,25 @@
             const aberta = S.consultadas.includes(f.id);
             const bloq = !aberta && fim;
             return `<button class="clue ${aberta ? 'unlocked' : ''} ${bloq ? 'locked' : ''}" type="button" data-f="${esc(f.id)}" ${bloq || aberta ? 'aria-disabled="true"' : ''}>
-              <div class="clue-top"><span class="clue-style">${natureza(f.natureza)}</span><span class="clue-check">consultada</span></div>
+              <div class="clue-top"><span class="clue-style">${natureza(f.natureza)}</span>${aberta ? '<span class="clue-check">consultada</span>' : ''}</div>
               <div class="clue-title">${esc(f.quem)}</div>
               ${aberta ? `<div class="clue-feedback">${esc(f.texto)}</div>` : bloq ? '<div class="clue-locked-copy">Sem tempo para esta consulta.</div>' : ''}
             </button>`;
           }).join('')}</div>
         </div>
-        <div>${envelope()}</div>
+        <div>${recuperarCaso()}</div>
       </div>
-      <div class="btn-row"><button class="btn" type="button" data-act="seguir" ${usadas ? '' : 'disabled'}>Já tenho o que preciso</button></div>
+      <div class="btn-row"><button class="btn" type="button" data-act="seguir">Ir à decisão</button></div>
     </section>`;
     app.querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => {
       if (b.getAttribute('aria-disabled')) return;
       S.consultadas.push(b.dataset.f);
       telaInvestigacao();
+      const aberta = Array.from(app.querySelectorAll('[data-f]')).find(el => el.dataset.f === b.dataset.f);
+      aberta?.focus({ preventScroll: true });
+      aberta?.scrollIntoView({ block: 'nearest' });
     }));
-    app.querySelector('[data-act=seguir]').addEventListener('click', telaTarefa);
-  }
-
-  function telaTarefa() {
-    passos(1);
-    const t = S.papel.tarefa || S.caso.tarefa;
-    app.innerHTML = `<section class="screen active">
-      <div class="kicker">Investigação</div>
-      <h1 class="case-title">O que compreendi?</h1>
-      <p class="lede">${esc(t.pergunta)}</p>
-      <div class="decision-grid">${embaralhar(t.opcoes, S.k).map((o, i) => `<button class="decision-card" type="button" data-t="${esc(o.id)}"><span class="decision-letter">${String.fromCharCode(65 + i)}</span><span class="decision-title">${esc(o.texto)}</span></button>`).join('')}</div>
-      <div id="tRet"></div>
-    </section>`;
-    app.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => {
-      const o = t.opcoes.find(x => x.id === b.dataset.t);
-      S.tarefa = o.id;
-      app.querySelectorAll('[data-t]').forEach(x => x.disabled = true);
-      b.classList.add('selected');
-      document.getElementById('tRet').innerHTML = `<div class="consequence-box"><p>${esc(o.retorno)}</p></div>
-        <div class="investig-layout one">${envelope()}</div>
-        <div class="btn-row"><button class="btn" type="button" id="irDec">Decidir</button></div>`;
-      document.getElementById('irDec').addEventListener('click', () => telaDecisao(S.papel.inicio));
-    }));
-    topo();
+    app.querySelectorAll('[data-act=seguir]').forEach(b => b.addEventListener('click', () => telaDecisao(S.papel.inicio)));
   }
 
   function disponivel(o) {
@@ -383,58 +391,38 @@
   function telaDecisao(noId) {
     passos(2);
     const no = S.papel.nos[noId];
-    const opcoes = no.opcoes.filter(disponivel);
-    app.innerHTML = `<section class="screen active">
-      <div class="kicker">Decisão</div>
-      <h1 class="case-title">O que decidi?</h1>
+    const opcoes = embaralhar(no.opcoes.filter(disponivel), 'decisao-' + noId);
+    app.innerHTML = `<section class="screen active acao">
+      <div class="cenario"><div class="kicker">Decisão · ${esc(S.papel.nome)}</div>
+      <h1 class="case-title">Como você vai agir?</h1>
       <p class="lede">${esc(valor(no.texto))}</p>
-      <div class="btn-row slim"><button class="btn ghost" type="button" data-act="mapa">Mapa de atores: quem tem poder, quem está exposto</button></div>
-      <div class="decision-grid">${opcoes.map((o, i) => `<button class="decision-card" type="button" data-o="${esc(o.id)}"><span class="decision-letter">${String.fromCharCode(65 + i)}</span><span class="decision-title">${esc(o.texto)}</span></button>`).join('')}</div>
-      ${opcoes.length < no.opcoes.length ? '<p class="source-guidance">Algumas condutas dependem de informações que você não reuniu nesta investigação.</p>' : ''}
-      <div id="just"></div>
+      ${recuperarCaso()}</div>
+      <div><div class="decision-grid">${opcoes.map((o, i) => `<button class="decision-card" type="button" data-o="${esc(o.id)}" aria-pressed="false"><span class="decision-letter">${String.fromCharCode(65 + i)}</span><span class="decision-title">${esc(rotulo(o, 'decisao'))}</span></button>`).join('')}</div>
+      <div class="btn-row"><button class="btn" type="button" id="jOk" disabled>Confirmar o que faço</button></div></div>
     </section>`;
-    app.querySelector('[data-act=mapa]').addEventListener('click', mapaAtores);
-    if (S.enfase === 'escuta' && !S.mapaVisto) { S.mapaVisto = true; mapaAtores(); }
-    app.querySelectorAll('[data-o]').forEach(b => b.addEventListener('click', () => {
-      app.querySelectorAll('[data-o]').forEach(x => x.classList.toggle('selected', x === b));
-      justificar(no, opcoes.find(o => o.id === b.dataset.o), noId);
-    }));
-    topo();
-  }
-
-  function justificar(no, o, noId) {
-    const obrig = S.enfase === 'argumentacao';
-    const fontes = S.consultadas.map(id => S.caso.fontes.find(f => f.id === id)).filter(Boolean);
-    const omissao = (o.marca || []).includes('omissao');
-    document.getElementById('just').innerHTML = `<div class="justifica">
-      <h2 class="section-title">Por quê?</h2>
-      <p class="just-frase">Vou <b>${esc(o.texto.charAt(0).toLowerCase() + o.texto.slice(1).replace(/\.$/, ''))}</b> porque considero decisivo
-        <select id="jDec"><option value="">escolha…</option>${S.caso.decisivos.map((d, i) => `<option value="${i}">${esc(d)}</option>`).join('')}</select>,
-        apoiado nesta informação: <select id="jApo"><option value="">escolha…</option>${fontes.map(f => `<option value="${esc(f.id)}">${esc(f.quem)}</option>`).join('')}<option value="-">nenhuma das que consultei</option></select>.</p>
-      <label class="professor-label" for="jTxt">Uma frase sua (opcional)</label>
-      <textarea id="jTxt" rows="2" maxlength="300"></textarea>
-      ${omissao ? `<details class="interpretar" open><summary>Roteiro de ação e omissão</summary><div class="interpretar-body"><p>Calar ou não agir também é conduta. Antes de confirmar, responda para si:</p><ul>${ROTEIRO_OMISSAO.map(q => `<li>${esc(q)}</li>`).join('')}</ul></div></details>` : ''}
-      <div class="btn-row"><button class="btn ghost" type="button" id="jMat">Matriz intenção–meio–consequência</button>
-      <button class="btn" type="button" id="jOk" ${obrig ? 'disabled' : ''}>Confirmar o que faço</button></div>
-      ${obrig ? '<p class="source-guidance">Nesta ênfase, complete a justificativa para confirmar.</p>' : ''}
-    </div>`;
     const ok = document.getElementById('jOk');
-    const chk = () => { if (obrig) ok.disabled = !(document.getElementById('jDec').value && document.getElementById('jApo').value); };
-    document.getElementById('jDec').addEventListener('change', chk);
-    document.getElementById('jApo').addEventListener('change', chk);
-    document.getElementById('jMat').addEventListener('click', () => matriz(o));
+    let selecionada;
+    app.querySelectorAll('[data-o]').forEach(b => b.addEventListener('click', () => {
+      selecionada = opcoes.find(o => o.id === b.dataset.o);
+      app.querySelectorAll('[data-o]').forEach(x => {
+        x.classList.toggle('selected', x === b);
+        x.setAttribute('aria-pressed', String(x === b));
+      });
+      ok.disabled = false;
+    }));
     ok.addEventListener('click', () => {
-      const di = document.getElementById('jDec').value;
-      S.justificativas.push({ no: noId, opcao: o.id, decisivo: di === '' ? null : S.caso.decisivos[Number(di)], apoio: document.getElementById('jApo').value || null, frase: document.getElementById('jTxt').value.trim() });
+      if (!selecionada || ok.disabled) return;
+      ok.disabled = true;
+      const o = { ...selecionada, texto: rotulo(selecionada, 'decisao') };
       S.caminho.push({ no: noId, opcao: o });
       (o.marca || []).forEach(mk => { if (!S.marcas.includes(mk)) S.marcas.push(mk); });
       S.carimbo = 'DECIDIDO';
       const alvo = valor(o.vai);
-      const seguir = () => { if (S.papel.nos[alvo]) telaDecisao(alvo); else { S.desfecho = alvo; telaIntencao(); } };
-      const resp = o.resposta && (valor(o.resposta.texto) ? o.resposta : null);
-      if (resp) telaResposta(resp, seguir); else seguir();
+      const seguir = () => { if (S.papel.nos[alvo]) telaDecisao(alvo); else { S.desfecho = alvo; telaDesfecho(); } };
+      if (o.resposta && valor(o.resposta.texto)) telaResposta(o.resposta, seguir);
+      else seguir();
     });
-    document.getElementById('just').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    topo();
   }
 
   function telaResposta(r, seguir) {
@@ -443,22 +431,10 @@
       <div class="kicker">Resposta</div>
       <h1 class="case-title">${esc(r.quem)} responde</h1>
       <div class="voz outra"><div class="voz-quem">${esc(r.quem)}</div><p class="lede">${esc(valor(r.texto))}</p></div>
-      <div class="investig-layout one">${envelope()}</div>
       <div class="btn-row"><button class="btn" type="button" id="rSeg">Continuar</button></div>
+      ${recuperarCaso()}
     </section>`;
     document.getElementById('rSeg').addEventListener('click', seguir);
-    topo();
-  }
-
-  function telaIntencao() {
-    passos(3);
-    app.innerHTML = `<section class="screen active">
-      <div class="kicker">Intenção</div>
-      <h1 class="case-title">O que pretendia?</h1>
-      <p class="lede">Uma boa intenção não torna correta qualquer conduta, e a mesma conduta pode vir de intenções diferentes. O que você queria alcançar?</p>
-      <div class="decision-grid">${S.caso.intencoes.map((t, i) => `<button class="decision-card" type="button" data-i="${i}"><span class="decision-letter">${String.fromCharCode(65 + i)}</span><span class="decision-title">${esc(t)}</span></button>`).join('')}</div>
-    </section>`;
-    app.querySelectorAll('[data-i]').forEach(b => b.addEventListener('click', () => { S.intencao = S.caso.intencoes[Number(b.dataset.i)]; telaDesfecho(); }));
     topo();
   }
 
@@ -471,81 +447,36 @@
   }
 
   function telaDesfecho() {
-    passos(S.modo === 'tc' ? 3 : 4);
+    passos(3);
+    const tc = S.modo === 'tc';
     const d = desfechoAtual();
-    S.carimbo = d.carimbo;
+    S.carimbo = tc ? 'CAPÍTULO 1' : d.carimbo;
     app.innerHTML = `<section class="screen active">
       <div class="kicker">Consequência</div>
       <h1 class="case-title">O que aconteceu?</h1>
-      <div class="desfecho"><div class="stamp big closed">${esc(d.carimbo)}</div><h2 class="section-title">${esc(d.titulo)}</h2><p class="lede">${esc(d.texto)}</p>
-      <p class="em-aberto ${S.enfase === 'reparacao' ? 'forte' : ''}"><b>Fica em aberto:</b> ${esc(d.em_aberto)}</p></div>
-      <div class="btn-row"><button class="btn" type="button" id="irCons">Ouvir o Conselho das Vozes</button></div>
+      <div class="desfecho"><p class="lede">${esc(d.texto)}</p></div>
+      <div class="btn-row"><button class="btn" type="button" id="seguir">${tc ? 'Acompanhar o segundo capítulo' : 'Fechamento'}</button></div>
     </section>`;
-    document.getElementById('irCons').addEventListener('click', telaConselho);
-    topo();
-  }
-
-  function telaConselho() {
-    passos(S.modo === 'tc' ? 4 : 4);
-    const base = S.caso.conselho[S.desfecho];
-    const c = (base.por_papel && base.por_papel[S.papel.id]) || base;
-    app.innerHTML = `<section class="screen active">
-      <div class="kicker">Conselho das Vozes</div>
-      <h1 class="case-title">A objeção mais forte</h1>
-      <div class="voz"><div class="voz-quem">Uma voz pergunta</div><p class="lede">${esc(c.objecao)}</p></div>
-      <details class="voz outra" ${S.papel.recebe ? 'open' : ''}><summary class="voz-quem">Ouvir outra leitura</summary><p>${esc(c.segunda)}</p></details>
-      <h2 class="section-title">Sua réplica</h2>
-      <div class="decision-grid">${c.replicas.map((r, i) => `<button class="decision-card" type="button" data-r="${i}"><span class="decision-letter">${String.fromCharCode(65 + i)}</span><span class="decision-title">${esc(r.texto)}</span></button>`).join('')}</div>
-      <div id="rRet"></div>
-    </section>`;
-    app.querySelectorAll('[data-r]').forEach(b => b.addEventListener('click', () => {
-      const r = c.replicas[Number(b.dataset.r)];
-      S.replica = r.texto;
-      app.querySelectorAll('[data-r]').forEach(x => x.disabled = true);
-      b.classList.add('selected');
-      document.getElementById('rRet').innerHTML = `<div class="consequence-box"><p>${esc(r.retorno)}</p></div><div class="btn-row"><button class="btn" type="button" id="irE">E se…?</button></div>`;
-      document.getElementById('irE').addEventListener('click', telaContraponto);
-    }));
-    topo();
-  }
-
-  function telaContraponto() {
-    passos(S.modo === 'tc' ? 5 : 4);
-    const e = S.caso.e_se;
-    const obrig = S.enfase === 'reparacao';
-    app.innerHTML = `<section class="screen active">
-      <div class="kicker">Contraponto</div>
-      <h1 class="case-title">${esc(e.texto)}</h1>
-      <p class="lede">${esc(e.reflexao)}</p>
-      <div class="decision-grid two"><button class="decision-card" type="button" data-m="sim"><span class="decision-title">Minha decisão mudaria</span></button>
-      <button class="decision-card" type="button" data-m="nao"><span class="decision-title">Minha decisão não mudaria</span></button></div>
-      <label class="professor-label" for="mTxt">Que razão explica isso?${obrig ? '' : ' (opcional)'}</label>
-      <textarea id="mTxt" rows="2" maxlength="300"></textarea>
-      <div class="btn-row"><button class="btn" type="button" id="irF" disabled>${S.modo === 'tc' ? 'Duas semanas depois' : 'O que assumo?'}</button></div>
-    </section>`;
-    const ok = document.getElementById('irF');
-    const chk = () => { ok.disabled = !S.mudaria || (obrig && !document.getElementById('mTxt').value.trim()); };
-    app.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => { S.mudaria = b.dataset.m; app.querySelectorAll('[data-m]').forEach(x => x.classList.toggle('selected', x === b)); chk(); }));
-    document.getElementById('mTxt').addEventListener('input', chk);
-    ok.addEventListener('click', () => { S.porqueMudaria = document.getElementById('mTxt').value.trim(); if (S.modo === 'tc') telaCapitulo2(); else telaFinal(); });
+    document.getElementById('seguir').addEventListener('click', tc ? telaCapitulo2 : telaFinal);
     topo();
   }
 
   function telaCapitulo2() {
-    passos(6);
+    passos(4);
     const c2 = S.caso.trajetoria.capitulo2;
-    const opcoesC2 = c2.opcoes.filter(o => !o.so_apos || o.so_apos.includes(S.desfecho));
+    const opcoesC2 = embaralhar(c2.opcoes.filter(o => !o.so_apos || o.so_apos.includes(S.desfecho)), 'cap2');
     app.innerHTML = `<section class="screen active">
       <div class="kicker">Trajetórias cruzadas · capítulo 2</div>
       <h1 class="case-title">${esc(c2.titulo)}</h1>
       <p class="lede">${esc(valor(c2.abertura[S.desfecho]))}</p>
       <p class="enfase">${esc(c2.pressao)}</p>
-      <div class="decision-grid">${opcoesC2.map((o, i) => `<button class="decision-card" type="button" data-c="${esc(o.id)}"><span class="decision-letter">${String.fromCharCode(65 + i)}</span><span class="decision-title">${esc(o.texto)}</span></button>`).join('')}</div>
+      ${recuperarCaso()}
+      <div class="decision-grid">${opcoesC2.map((o, i) => `<button class="decision-card" type="button" data-c="${esc(o.id)}"><span class="decision-letter">${String.fromCharCode(65 + i)}</span><span class="decision-title">${esc(rotulo(o, 'cap2'))}</span></button>`).join('')}</div>
       <div id="c2Ret"></div>
     </section>`;
     app.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => {
       const o = opcoesC2.find(x => x.id === b.dataset.c);
-      S.cap2 = o;
+      S.cap2 = { ...o, texto: rotulo(o, 'cap2') };
       app.querySelectorAll('[data-c]').forEach(x => x.disabled = true);
       b.classList.add('selected');
       const d = c2.desfechos[o.vai];
@@ -553,6 +484,7 @@
       document.getElementById('c2Ret').innerHTML = `<div class="desfecho"><div class="stamp big closed">${esc(d.carimbo)}</div><p class="lede">${esc(txt)}</p></div>
         <div class="btn-row"><button class="btn" type="button" id="irFim">Fechamento</button></div>`;
       document.getElementById('irFim').addEventListener('click', telaFinal);
+      document.getElementById('c2Ret').scrollIntoView({ block: 'nearest' });
     }));
     topo();
   }
@@ -581,13 +513,18 @@
     const rot = pontos.map((p, i) => { const [x, y] = xy(i, R + 18); return `<text x="${x}" y="${y}" class="r-rot" text-anchor="${x < cx - 5 ? 'end' : x > cx + 5 ? 'start' : 'middle'}">${esc(p.nome)}</text>`; }).join('');
     return `<figure class="radar"><svg viewBox="0 0 380 270" role="img" aria-label="${esc(titulo)}">${aneis}${eixos}<polygon points="${pontos.map((_, i) => xy(i, R * 0.5).join(',')).join(' ')}" class="r-meio"/><polygon points="${vals}" class="r-val"/>${rot}</svg><figcaption>${esc(titulo)}</figcaption></figure>`;
   }
+  function destaque(pontos) {
+    const max = Math.max(...pontos.map(p => p.valor));
+    if (pontos.every(p => p.valor === max)) return 'Os cinco eixos têm o mesmo peso neste percurso.';
+    if (max <= 0) return 'O roteiro aponta custos nas escolhas. Examine as lentes em separado.';
+    const nomes = pontos.filter(p => p.valor === max).map(p => p.nome);
+    return (nomes.length === 1 ? 'Maior peso em ' : 'Pesos máximos iguais em ') + nomes.join(', ') + '.';
+  }
   function leituraLentes(pontos) {
-    const ord = pontos.slice().sort((a, b) => b.valor - a.valor);
-    if (pontos.every(p => p.valor === 0)) return `<p class="lede">Seu percurso não puxou nenhuma lente para um lado: ele não somou nem tirou razões em nenhuma delas. Isso não quer dizer que nada estava em jogo. Veja na leitura do percurso quem ficou com o custo.</p>`;
-    const top = ord.filter(p => p.valor > 0).slice(0, 2).map(p => p.nome);
-    return `<p class="lede">${top.length ? `Seu caminho mobilizou sobretudo ${esc(top.join(' e '))}.` : 'Seu caminho pesou mais custos do que razões nas lentes.'}</p>
-      <details class="lentes-det"><summary>O que cada lente olhou no seu percurso</summary><ul class="lentes">${ord.map(p => `<li><b>${esc(p.nome)}</b> ${esc(p.def)}. ${p.por && p.valor > 0 ? `No seu percurso: ${esc(p.por)}` : p.valor < 0 ? 'No seu percurso, esta lente aponta um custo da escolha.' : 'Pouco mobilizada neste percurso.'}</li>`).join('')}</ul></details>
-      <p class="source-guidance">A área do gráfico não mede quem é mais ético. Mostra quais razões o seu caminho mobilizou.</p>`;
+    return `<div><p class="lede">${esc(destaque(pontos))}</p>
+      <p class="source-guidance">Os pesos pertencem às ações do roteiro. São uma hipótese para discutir, sem nota. A linha pontilhada indica zero. Para dentro aparecem custos e, para fora, razões favoráveis.</p>
+      <details class="lentes-det"><summary>O que cada lente considerou</summary><ul class="lentes">${pontos.map(p => `<li><b>${esc(p.nome)}</b> · ${esc(p.def)}. ${p.por && p.valor > 0 ? esc(p.por) : p.valor < 0 ? 'Esta lente aponta um custo da escolha.' : 'Saldo nulo no percurso.'}</li>`).join('')}</ul></details>
+      <p>Seu motivo coincide com essa leitura? Que razão o gráfico deixou de fora?</p></div>`;
   }
 
   function registrar(pontos, escala) {
@@ -598,27 +535,143 @@
     m.recentes = m.recentes.slice(-6);
     m.oculos[S.caso.id] = m.oculos[S.caso.id] || {};
     m.oculos[S.caso.id][S.modo] = { escala, pontos: pontos.map(p => ({ k: p.k, nome: p.nome, valor: p.valor })), desfecho: S.desfecho };
-    m.caderno.push({
-      quando: new Date().toISOString(), caso: S.caso.id, titulo: S.caso.titulo, modo: S.modo, papel: S.papel.nome,
-      impulso: S.impulso && S.impulso.texto, decisoes: S.caminho.map(x => x.opcao.texto), justificativas: S.justificativas,
-      intencao: S.intencao, desfecho: desfechoAtual().carimbo, rota: leituraDoPercurso().carimbo_rota,
-      mudaria: S.mudaria, porque: S.porqueMudaria, assumo: S.assumo, tc: S.modo === 'tc' ? S.tc : null,
-      cap2: S.cap2 ? S.caso.trajetoria.capitulo2.desfechos[S.cap2.vai].carimbo : null
-    });
-    m.caderno = m.caderno.slice(-80);
+    // A memória automática guarda a progressão e as lentes, não as respostas pessoais.
     gravar(m);
     return m;
   }
 
+  function guardarNoCaderno() {
+    const m = memoria();
+    const selecionado = id => document.getElementById(id)?.value.trim() || '';
+    const notas = decisoesDoDiario().map(({no, opcao}, i) => {
+      const marca = selecionado('dec-' + i);
+      const fontes = Array.from(document.querySelectorAll('[name="apoio-' + i + '"]:checked'), b => b.value);
+      return { no, opcao: opcao.id, decisivo: marca === '' ? null : S.caso.decisivos[Number(marca)],
+        apoio: fontes[0] || null, fontes, frase: selecionado('mot-' + i),
+        comparacao: fontes.length >= 2 ? selecionado('comparacao-' + i) : '' };
+    });
+    const registro = {
+      quando: S.quando, caso: S.caso.id, titulo: S.caso.titulo, modo: S.modo, papel: S.papel.nome,
+      impulso: S.impulso.texto, decisoes: S.caminho.map(x => x.opcao.texto), justificativas: notas,
+      intencao: selecionado('intencao'), desfecho: desfechoAtual().carimbo, rota: leituraDoPercurso().carimbo_rota,
+      mudaria: selecionado('mudaria'), porque: selecionado('mTxt'), assumo: selecionado('assumo'),
+      tc: S.modo === 'tc' ? { proteger: selecionado('q1'), custo: selecionado('q2'), reduzir: selecionado('q3') } : null,
+      cap2Acao: S.cap2?.texto, cap2: S.cap2 ? S.caso.trajetoria.capitulo2.desfechos[S.cap2.vai].carimbo : null
+    };
+    m.caderno = m.caderno.filter(r => r.quando !== S.quando || r.caso !== S.caso.id);
+    m.caderno.push(registro);
+    m.caderno = m.caderno.slice(-80);
+    document.getElementById('salvo').textContent = gravar(m)
+      ? 'Guardado neste navegador. Outra pessoa que use o aparelho poderá abrir seu caderno.'
+      : 'O navegador não permitiu salvar. Suas notas continuam nesta tela.';
+  }
+
   function verificado() {
-    const total = consultaveis().length;
-    const corrigidas = leiturasProprias().filter(f => f.corrigida_por && corrigiu(f)).length;
-    const pend = leiturasProprias().filter(f => f.corrigida_por && !corrigiu(f)).length;
-    const t = S.tarefa === 'certa' ? 'Você cruzou as fontes e chegou ao que elas sustentam.'
-      : S.tarefa === 'nao_sei' ? 'Você registrou "não sei" quando faltavam fontes.'
-      : 'Sua leitura das fontes ficou parcial; o retorno da tarefa mostrou o que faltava.';
-    return `<div class="verificado"><div class="cast-role">O que você verificou</div>
-      <p>Consultou ${S.consultadas.length} de ${total} fontes. ${esc(t)}${corrigidas ? ` Corrigiu ${corrigidas === 1 ? 'uma leitura apressada' : corrigidas + ' leituras apressadas'}.` : ''}${pend ? ` ${pend === 1 ? 'Uma leitura apressada ficou' : pend + ' leituras apressadas ficaram'} sem conferir.` : ''}</p></div>`;
+    const fontes = consultaveis();
+    const t = S.papel.tarefa || S.caso.tarefa;
+    const referencia = t.opcoes.find(o => o.id === 'certa');
+    const duvidas = t.opcoes.filter(o => o !== referencia && o.id !== 'nao_sei');
+    const atribuir = f => {
+      const ids = [].concat(f.corrigida_por || []);
+      const origem = fontes.filter(fonte => ids.includes(fonte.id));
+      return `<p><b>Impressão do personagem</b> · ${esc(f.texto)}</p>${origem.map(fonte =>
+        `<p><b>${S.consultadas.includes(fonte.id) ? 'Você abriu' : 'Ficou sem consulta'}</b> · ${esc(fonte.quem)}<br>${esc(fonte.texto)}</p>`).join('')}`;
+    };
+    // Pergunta aberta. Nenhuma resposta é inferida a partir da quantidade de cliques.
+    return `<details class="ficha"><summary>O que as fontes permitem afirmar?</summary>
+      <p>Você abriu ${S.consultadas.length} de ${fontes.length} fontes. Quais informações têm origens diferentes? E quais repetem o mesmo relato?</p>
+      <p class="lede">${esc(t.pergunta)}</p>
+      <details class="ficha"><summary>Conferir documentos e relatos</summary>
+        ${leiturasProprias().map(atribuir).join('')}
+        ${fontes.map(f => `<details><summary>${S.consultadas.includes(f.id) ? 'Consultada' : 'Não consultada'} · ${esc(f.quem)}</summary><p>${esc(f.texto)}</p></details>`).join('')}
+      </details>
+      <details class="ficha"><summary>Ver a leitura do roteiro</summary>
+        <p>${esc(referencia.texto)}</p>
+        <p>${esc(referencia.retorno)}</p>
+        <p>Se faltou informação, o que você ainda precisaria apurar?</p>
+        ${duvidas.map(o => `<details><summary>${esc(o.texto)}</summary><p>${esc(o.retorno)}</p></details>`).join('')}
+      </details></details>`;
+  }
+
+  function decisoesDoDiario() {
+    return S.cap2 ? S.caminho.concat({ no: 'cap2', opcao: S.cap2 }) : S.caminho;
+  }
+
+  function justificativas() {
+    const fontes = consultaveis().filter(f => S.consultadas.includes(f.id));
+    return decisoesDoDiario().map(({opcao}, i) => `<div class="anotacao">
+      <p><b>${i + 1}.</b> ${esc(opcao.texto)}</p>
+      <label class="professor-label" for="mot-${i}">O que pesou para você naquele instante?</label>
+      <textarea id="mot-${i}" rows="2" maxlength="300" autocomplete="off"></textarea>
+      <label class="professor-label" for="dec-${i}">Qual aspecto fez diferença?</label>
+      <select id="dec-${i}"><option value="">Só a minha leitura</option>${S.caso.decisivos.map((d, n) => `<option value="${n}">${esc(d)}</option>`).join('')}</select>
+      ${fontes.length ? `<fieldset><legend>Que fontes apoiaram essa decisão, se alguma?</legend>
+        ${fontes.map(f => `<label class="apoio"><input type="checkbox" name="apoio-${i}" value="${esc(f.id)}"> ${esc(f.quem)}</label>`).join('')}</fieldset>
+        <div id="grupo-${i}" hidden>
+          <details><summary>Reler as fontes marcadas</summary><div id="fontes-${i}"></div></details>
+          <label class="professor-label" for="comparacao-${i}">Em que ponto essas fontes se confirmam, se contradizem ou repetem o mesmo relato?</label>
+          <textarea id="comparacao-${i}" rows="2" maxlength="400" autocomplete="off"></textarea>
+        </div>` : '<p>Você seguiu sem abrir fontes. Que informação sobre o caso fez diferença?</p>'}
+      <button class="btn ghost" type="button" data-matriz="${i}">Rever intenção, meios e efeitos</button>
+    </div>`).join('');
+  }
+
+  function compararFontes(i) {
+    const grupo = document.getElementById('grupo-' + i);
+    const ids = Array.from(app.querySelectorAll('[name="apoio-' + i + '"]:checked'), b => b.value);
+    grupo.hidden = ids.length < 2;
+    document.getElementById('fontes-' + i).innerHTML = consultaveis().filter(f => ids.includes(f.id))
+      .map(f => `<p><b>${esc(f.quem)}</b> · ${esc(f.texto)}</p>`).join('');
+  }
+
+  function conselho() {
+    const base = S.caso.conselho[S.desfecho];
+    const c = base.por_papel?.[S.papel.id] || base;
+    const e = S.caso.e_se;
+    return `<details class="ficha"><summary>Conselho das Vozes e contraponto</summary>
+      <p class="lede">${esc(c.objecao)}</p>
+      <details><summary>Ouvir outra leitura</summary><p>${esc(c.segunda)}</p></details>
+      <p>O que você responderia? Compare com estas réplicas.</p>
+      ${c.replicas.map(r => `<details><summary>${esc(r.texto)}</summary><p>${esc(r.retorno)}</p></details>`).join('')}
+      <h2 class="section-title">${esc(e.texto)}</h2>
+      <p>Você manteria a decisão? Que diferença esse fato faria?</p>
+      <details><summary>Explorar o contraponto</summary><p>${esc(e.reflexao)}</p></details>
+    </details>`;
+  }
+
+  function roteiroPessoal() {
+    return `<details class="ficha"><summary>Entre o impulso e a escolha · roteiro pessoal</summary>
+      <p>Escolha uma pergunta para pensar em particular. Também pode deixar para depois.</p>
+      <ul class="perguntas">
+        <li>O que despertou sua primeira vontade de agir? O que na sua experiência pode ter influenciado essa leitura?</li>
+        <li>Quais fatos você conhecia? O que era suposição?</li>
+        <li>Quem podia ser afetado? Quem tinha poder para interferir? Que medos e interesses entraram em jogo?</li>
+        <li>Que opções percebeu, inclusive aguardar ou encaminhar? O que estava ao seu alcance naquele momento?</li>
+        <li>Que direitos, deveres e riscos estavam envolvidos?</li>
+        <li>O que queria alcançar e por que isso importava? O que fez de fato? Quem sentiu os efeitos?</li>
+        <li>Quando a emoção ajudou a perceber a necessidade de alguém? Onde teria cabido mais empatia?</li>
+        <li>Em que momento a rapidez veio da experiência? Alguma escolha foi precipitada?</li>
+        <li>Como justificaria a escolha a quem foi afetado por ela?</li>
+        <li>Qual efeito era previsível? O que faria diferente e como acompanharia as consequências?</li>
+      </ul>
+      <p><b>Para levar à prática</b> · ${esc(ENFASES[S.enfase])}</p>
+      <small>Adaptado de <cite>Entre o impulso e a escolha</cite>, do Prof. Dr. Mário César Nascimento, 2026.</small>
+    </details>`;
+  }
+
+  function conceitos() {
+    return `<details class="ficha"><summary>Da situação aos conceitos</summary>
+      <p><b>Desejo, consciência e vontade.</b> Compare a primeira reação com o que percebeu e decidiu sustentar, modificar ou conter. O que se tornou ação?</p>
+      <p><b>Liberdade situada.</b> O vínculo com o grupo, o receio de perder uma oportunidade, um prazo ou a falta de uma prova podem mudar as alternativas disponíveis.</p>
+      <p><b>Intenção e motivo.</b> O objetivo é o que se quer alcançar. O motivo é a razão de buscar esse objetivo. A mesma conduta pode ter motivos diferentes.</p>
+      <p><b>Conduta e consequência.</b> Que meios usou? Compare o efeito real com o esperado. Um dano foi desejado, usado como meio ou previsto apesar das tentativas de reduzi-lo?</p>
+      <button class="btn ghost" type="button" data-act="mapa">Abrir mapa dos envolvidos</button>
+      <details class="interpretar"><summary>Ação, omissão e responsabilidade</summary>
+        <p>Deixar de agir também pode gerar responsabilidade quando havia dever, conhecimento e possibilidade razoável de intervir. Ao encaminhar a outra pessoa, o que ainda cabia a você acompanhar?</p>
+        ${decisoesDoDiario().filter(x => (x.opcao.marca || []).includes('omissao')).map(x => `<p>Reveja este momento · ${esc(x.opcao.texto)}</p>`).join('')}
+        <ol class="perguntas">${ROTEIRO_OMISSAO.map(q => `<li>${esc(q)}</li>`).join('')}</ol>
+      </details>
+    </details>`;
   }
 
   function vividos(m) {
@@ -634,7 +687,8 @@
 
   function telaFinal() {
     const tc = S.modo === 'tc';
-    passos(tc ? 7 : 5);
+    passos(tc ? 5 : 4);
+    S.carimbo = desfechoAtual().carimbo;
     const escala = tc ? 'rel' : 'bonde';
     const pontos = somar(escala);
     const lp = leituraDoPercurso();
@@ -643,58 +697,77 @@
     const outros = [];
     outrosTodos.filter(l => l.papel !== S.papel.id).concat(outrosTodos.filter(l => l.papel === S.papel.id))
       .forEach(l => { if (outros.length < 3 && !outros.some(o => o.papel === l.papel && l.papel !== S.papel.id)) outros.push(l); });
-    const m0 = memoria();
-    const jaRegistrado = S.registrado;
-    let m = m0;
-    if (!jaRegistrado) { m = registrar(pontos, escala); S.registrado = true; }
+    const m = S.quando ? memoria() : registrar(pontos, escala);
+    S.quando = S.quando || new Date().toISOString();
     const oc = m.oculos[S.caso.id] || {};
     const codigo = gerarCodigo(m);
-    app.innerHTML = `<section class="screen active">
-      <div class="kicker">${tc ? 'Fechamento' : 'Responsabilidade'}</div>
-      <h1 class="case-title">${tc ? 'O que procurei proteger?' : 'O que assumo?'}</h1>
-      <div class="final-grid">
-        <div>
-          <div class="impulso-escolha">
-            <div><div class="cast-role">Primeiro impulso</div><p>${esc(S.impulso ? S.impulso.texto : '')}</p></div>
-            <div><div class="cast-role">O que você fez</div><p>${S.caminho.map(x => esc(x.opcao.texto)).join('<br>')}</p></div>
-          </div>
-          ${S.impulso && S.impulso.eco ? `<p class="eco-impulso">${esc(S.impulso.eco)}</p>` : ''}
-          <p class="citacao">Entre o impulso e a conduta existe um espaço de reflexão.</p>
-          ${verificado()}
-          <div class="percurso"><div class="stamp stamp-rota">${esc(lp.carimbo_rota)}</div><p class="lede">${esc(lp.texto)}</p></div>
-          ${outros.length ? `<details class="outros"><summary class="section-title">Outros chegaram aqui por outro caminho</summary>${outros.map(l => {
-            const p = papelDe(S.caso, l.papel);
-            return `<div class="outro"><div class="outro-top"><span class="stamp mini">${esc(l.carimbo_rota)}</span> <span class="cast-role">${l.papel === S.papel.id ? 'Também como ' : 'Como '}${esc(p ? p.nome : '')}</span></div><p>${esc(l.texto)}</p></div>`;
-          }).join('')}</details>` : ''}
-        </div>
-        <div>${envelope({ final: true, rota: lp.carimbo_rota })}</div>
+    const cap = tc && S.cap2 ? S.caso.trajetoria.capitulo2.desfechos[S.cap2.vai] : null;
+    app.innerHTML = `<section class="screen active fechamento">
+      <div class="kicker">Fechamento · Reflexão pessoal e opcional</div>
+      <h1 class="case-title">O que pesou para você?</h1>
+      <p class="lede">Pense em particular. Mesmo em sala, você pode encerrar sem escrever, entregar ou contar nada à turma.</p>
+      <div class="impulso-escolha">
+        <div><div class="cast-role">Sua primeira reação</div><p>${esc(S.impulso.texto)}</p></div>
+        <div><div class="cast-role">O que você fez</div>${S.caminho.map(x => `<p>${esc(x.opcao.texto)}</p>`).join('')}
+        ${S.cap2 ? `<p><b>Depois</b> · ${esc(S.cap2.texto)}</p>` : ''}</div>
       </div>
-      <h2 class="section-title">${tc ? 'Leitura relacional do seu percurso' : 'Escala do Bonde no seu percurso'}</h2>
-      <div class="escala">${radar(pontos, tc ? 'Leitura relacional' : 'Escala do Bonde')}${leituraLentes(pontos)}</div>
-      ${tc ? `<div class="tres-perguntas">
-        <label class="professor-label" for="q1">O que você procurou proteger?</label><textarea id="q1" rows="2" maxlength="400">${esc(S.tc.proteger)}</textarea>
-        <label class="professor-label" for="q2">Quem suportou o custo?</label><textarea id="q2" rows="2" maxlength="400">${esc(S.tc.custo)}</textarea>
-        <label class="professor-label" for="q3">Como você poderia reduzir esse custo?</label><textarea id="q3" rows="2" maxlength="400">${esc(S.tc.reduzir)}</textarea></div>`
-        : `<label class="professor-label" for="assumo">O que você assume por esta escolha?</label><textarea id="assumo" rows="3" maxlength="500">${esc(S.assumo)}</textarea>`}
-      <div class="btn-row"><button class="btn ghost" type="button" id="salvar">Guardar no caderno</button><span class="salvo" id="salvo" aria-live="polite"></span></div>
+      ${roteiroPessoal()}
+      <div class="btn-row slim"><button class="btn" type="button" id="temas">Encerrar e voltar aos temas</button></div>
+      <details class="ficha"><summary>Rever os acontecimentos</summary>
+        ${recuperarCaso()}<p>${esc(d.texto)}</p>
+        ${cap ? `<p>${esc(valor(cap.por_desfecho?.[S.desfecho] || cap.texto))}</p>` : ''}
+      </details>
+      <details class="ficha"><summary>Meu diário de decisão · opcional</summary>
+        <p>O diário só é guardado se você pedir. Quem usa este navegador poderá ler as anotações salvas. As perguntas de reflexão não exigem registro.</p>
+        <label class="professor-label" for="intencao">O que pretendia alcançar?</label>
+        <input class="professor-password" id="intencao" maxlength="300" list="intenções" autocomplete="off">
+        <datalist id="intenções">${S.caso.intencoes.map(t => `<option value="${esc(t)}"></option>`).join('')}</datalist>
+        ${justificativas()}
+        <p>${esc(S.caso.e_se.texto)}</p>
+        <label for="mudaria">Nesse cenário, você mudaria a decisão?</label>
+        <select id="mudaria"><option value="">Em aberto</option><option value="sim">Sim</option><option value="nao">Não</option></select>
+        <label class="professor-label" for="mTxt">Por qual motivo?</label><textarea id="mTxt" rows="2" maxlength="300" autocomplete="off"></textarea>
+        ${tc ? `<div class="tres-perguntas">
+          <label class="professor-label" for="q1">O que procurou proteger?</label><textarea id="q1" rows="2" maxlength="400" autocomplete="off"></textarea>
+          <label class="professor-label" for="q2">Quem suportou o custo?</label><textarea id="q2" rows="2" maxlength="400" autocomplete="off"></textarea>
+          <label class="professor-label" for="q3">Como poderia reduzir esse custo?</label><textarea id="q3" rows="2" maxlength="400" autocomplete="off"></textarea></div>`
+          : `<label class="professor-label" for="assumo">O que assume por esta escolha?</label><textarea id="assumo" rows="3" maxlength="500" autocomplete="off"></textarea>`}
+        <div class="btn-row"><button class="btn ghost" type="button" id="salvar">Guardar no caderno deste navegador</button><span class="salvo" id="salvo" aria-live="polite"></span></div>
+      </details>
+      <h2 class="section-title">Outras leituras do caso</h2>
+      ${verificado()}
+      ${conselho()}
+      ${conceitos()}
+      <details class="ficha"><summary>O caminho percorrido e outras perspectivas</summary>
+        <div class="final-grid">
+          <div>
+            ${S.impulso.eco ? `<p class="eco-impulso"><b>Leitura possível do roteiro</b> · ${esc(S.impulso.eco)} Essa leitura corresponde ao que você pensou?</p>` : ''}
+            <p class="citacao">Entre o impulso e a conduta existe um espaço de reflexão.</p>
+            <div class="percurso"><div class="stamp stamp-rota">${esc(lp.carimbo_rota)}</div><p class="lede">${esc(lp.texto)}</p></div>
+            ${outros.map(l => {
+              const p = papelDe(S.caso, l.papel);
+              return `<div class="outro"><div class="outro-top"><span class="stamp mini">${esc(l.carimbo_rota)}</span> <span class="cast-role">${l.papel === S.papel.id ? 'Também como ' : 'Como '}${esc(p ? p.nome : '')}</span></div><p>${esc(l.texto)}</p></div>`;
+            }).join('')}
+          </div>
+          <div>${envelope({ final: true })}</div>
+        </div>
+      </details>
+      <details class="ficha"><summary>${tc ? 'Leitura relacional do seu percurso' : 'Escala do Bonde no seu percurso'}</summary>
+        <div class="escala">${radar(pontos, tc ? 'Leitura relacional' : 'Escala do Bonde')}${leituraLentes(pontos)}</div>
+      </details>
       ${vividos(m)}
       <div class="codigo"><div class="cast-role">Código de jornada</div><div class="codigo-valor">${esc(codigo)}</div>
-        <p class="source-guidance">Anote para continuar em outro aparelho ou mostrar ao professor os lugares que você já viveu.</p></div>
+        <p class="source-guidance">O código guarda os casos e papéis recentes. As decisões e notas pessoais ficam fora dele.</p></div>
       <div class="btn-row">
         <button class="btn" type="button" id="denovo">Entrar de novo neste tema</button>
         ${oc.ol && oc.tc ? '<button class="btn" type="button" id="oculos">O mesmo caso por dois óculos</button>' : ''}
-        <button class="btn ghost" type="button" id="temas">Outro tema</button>
         <button class="btn ghost" type="button" id="cad">Caderno de decisões</button>
       </div>
     </section>`;
-    document.getElementById('salvar').addEventListener('click', () => {
-      const mm = memoria();
-      const ult = mm.caderno[mm.caderno.length - 1];
-      if (tc) { S.tc = { proteger: document.getElementById('q1').value.trim(), custo: document.getElementById('q2').value.trim(), reduzir: document.getElementById('q3').value.trim() }; if (ult) ult.tc = S.tc; }
-      else { S.assumo = document.getElementById('assumo').value.trim(); if (ult) ult.assumo = S.assumo; }
-      gravar(mm);
-      document.getElementById('salvo').textContent = 'Guardado neste aparelho.';
-    });
+    app.querySelectorAll('.apoio input').forEach(b => b.addEventListener('change', () => compararFontes(b.name.slice(6))));
+    document.getElementById('salvar').addEventListener('click', guardarNoCaderno);
+    app.querySelector('[data-act=mapa]').addEventListener('click', mapaAtores);
+    app.querySelectorAll('[data-matriz]').forEach(b => b.addEventListener('click', () => matriz(decisoesDoDiario()[Number(b.dataset.matriz)].opcao)));
     document.getElementById('denovo').addEventListener('click', () => { const r = rodar(S.caso.tema, new Date()); if (r) novaPartida(r.caso, r.persp, r.enfase, r.k); });
     document.getElementById('temas').addEventListener('click', telaTemas);
     document.getElementById('cad').addEventListener('click', telaCaderno);
@@ -708,42 +781,40 @@
     if (!oc || !oc.ol || !oc.tc) return;
     const fmt = (escala, p) => { const def = (LENTES[escala].find(l => l[0] === p.k) || [])[2]; return Object.assign({}, p, { def }); };
     const a = oc.ol.pontos.map(p => fmt('bonde', p)), b = oc.tc.pontos.map(p => fmt('rel', p));
-    const topoDe = arr => arr.slice().sort((x, y) => y.valor - x.valor);
-    const ta = topoDe(a), tb = topoDe(b);
-    passos(-1);
-    app.innerHTML = `<section class="screen active">
+    abrirModal(`<section class="screen active">
       <div class="kicker">${esc(caso.titulo)}</div>
-      <h1 class="case-title">O mesmo caso por dois óculos</h1>
-      <p class="lede">Você viveu este caso nos dois modos. Cada escala faz perguntas diferentes: a do Bonde olha para quem decide; a relacional, para quem recebe a decisão.</p>
+      <h1 class="case-title" id="modalTitle">O mesmo caso por dois óculos</h1>
+      <p class="lede">Você viveu este caso nos dois modos. Compare as leituras de cada percurso. As perguntas das duas escalas diferem, assim como o papel e os acontecimentos podem diferir.</p>
       <div class="dois">${radar(a, 'Escala do Bonde · Outros lugares')}${radar(b, 'Leitura relacional · Trajetórias cruzadas')}</div>
       <div class="dois-texto">
-        <p><b>A escala do Bonde destacou</b> ${esc(ta[0].nome)} e ${esc(ta[1].nome)}. Deixou na sombra ${esc(ta[ta.length - 1].nome)}.</p>
-        <p><b>A leitura relacional destacou</b> ${esc(tb[0].nome)} e ${esc(tb[1].nome)}. Deixou na sombra ${esc(tb[tb.length - 1].nome)}.</p>
+        <p><b>Escala do Bonde</b> · ${esc(destaque(a))}</p>
+        <p><b>Leitura relacional</b> · ${esc(destaque(b))}</p>
         <p>Desfechos: ${esc(caso.desfechos[oc.ol.desfecho] ? caso.desfechos[oc.ol.desfecho].carimbo : '')} (Outros lugares) e ${esc(caso.desfechos[oc.tc.desfecho] ? caso.desfechos[oc.tc.desfecho].carimbo : '')} (Trajetórias cruzadas). O que uma leitura viu que a outra não viu?</p>
       </div>
-      <div class="btn-row"><button class="btn ghost" type="button" id="v">Voltar</button></div>
-    </section>`;
-    document.getElementById('v').addEventListener('click', () => (S ? telaFinal() : telaTemas()));
-    topo();
+    </section>`);
   }
 
   function telaCaderno() {
     const m = memoria();
-    passos(-1);
+    S = null; marca(); passos(-2);
     const itens = m.caderno.slice().reverse();
-    const porDec = {};
-    m.caderno.forEach(e => (e.justificativas || []).forEach(j => { if (j.decisivo) (porDec[j.decisivo] = porDec[j.decisivo] || []).push(e); }));
     app.innerHTML = `<section class="screen active">
       <div class="kicker">Caderno de decisões</div>
       <h1 class="case-title">O que você decidiu, e por quê</h1>
-      <p class="lede">Fica só neste aparelho. Mudar de ideia entre casos pode ser bom: o que importa é a razão.</p>
+      <p class="lede">Caderno deste navegador. Quem usar o mesmo perfil poderá ler as anotações que você guardou.</p>
       ${itens.length ? itens.map(e => `<article class="cad-item">
         <div class="cad-top"><span class="stamp mini closed">${esc(e.desfecho)}</span><span class="stamp mini">${esc(e.rota || '')}</span></div>
         <h2 class="section-title">${esc(e.titulo)}</h2>
         <div class="notebook-sub">${esc(e.modo === 'tc' ? 'Trajetórias cruzadas' : 'Outros lugares')} · ${esc(e.papel)} · ${new Date(e.quando).toLocaleDateString('pt-BR')}</div>
         <p><b>Impulso:</b> ${esc(e.impulso)}</p><p><b>Fez:</b> ${(e.decisoes || []).map(esc).join(' → ')}</p>
-        ${(e.justificativas || []).filter(j => j.decisivo).map(j => `<p><b>Decisivo:</b> ${esc(j.decisivo)}${j.frase ? ` — “${esc(j.frase)}”` : ''}</p>`).join('')}
-        <p><b>Pretendia:</b> ${esc(e.intencao)}</p>
+        ${(e.justificativas || []).map((j, i) => {
+          const fontes = (j.fontes || [j.apoio]).map(id => porId(e.caso)?.fontes.find(f => f.id === id)?.quem).filter(Boolean);
+          return (j.decisivo || j.frase || fontes.length) ? `<p><b>Decisão ${i + 1}</b> · ${[j.decisivo, j.frase, ...fontes].filter(Boolean).map(esc).join(' · ')}</p>
+            ${fontes.length >= 2 && j.comparacao ? `<p><b>Sua comparação</b> · ${esc(j.comparacao)}</p>` : ''}` : '';
+        }).join('')}
+        ${e.intencao ? `<p><b>Intenção</b> · ${esc(e.intencao)}</p>` : ''}
+        ${e.cap2Acao ? `<p><b>Decisão seguinte</b> · ${esc(e.cap2Acao)}</p>` : ''}
+        ${e.mudaria || e.porque ? `<p><b>Contraponto</b> · ${e.mudaria === 'sim' ? 'Mudaria.' : e.mudaria === 'nao' ? 'Manteria.' : ''} ${esc(e.porque)}</p>` : ''}
         ${e.cap2 ? `<p><b>Capítulo 2:</b> ${esc(e.cap2)}</p>` : ''}
         ${e.assumo ? `<p><b>Assumo:</b> ${esc(e.assumo)}</p>` : ''}
         ${e.tc && (e.tc.proteger || e.tc.custo || e.tc.reduzir) ? `<p><b>Protegi:</b> ${esc(e.tc.proteger)}<br><b>Custo:</b> ${esc(e.tc.custo)}<br><b>Reduzir:</b> ${esc(e.tc.reduzir)}</p>` : ''}
@@ -758,19 +829,20 @@
   /* ---------- área do professor: link para a aula ---------- */
   function areaProfessor() {
     abrirModal(`<div class="kicker">Para a aula</div><h2 class="professor-title" id="modalTitle">Link da turma</h2>
-      <p class="professor-copy">Fixe um caso para todos. Cada participante cai num lugar diferente pelo minuto em que abre, a menos que você fixe também o modo ou o papel.</p>
+      <p class="professor-copy">Escolha um caso para a turma. A roda sorteia uma perspectiva a cada entrada e pode repetir papéis. Para definir um papel específico, use Outros lugares.</p>
       <div class="professor-field"><label class="professor-label" for="pCaso">Caso</label><select id="pCaso">${TEMAS.map((t, i) => `<optgroup label="${esc(t.nome)}">${CASOS.filter(c => c.tema === i + 1).map(c => `<option value="${esc(c.id)}">${esc(c.titulo)}</option>`).join('')}</optgroup>`).join('')}</select></div>
       <div class="professor-field"><label class="professor-label" for="pModo">Modo</label><select id="pModo"><option value="">Roda (sortear)</option><option value="ol">Outros lugares</option><option value="tc">Trajetórias cruzadas</option></select></div>
       <div class="professor-field"><label class="professor-label" for="pPapel">Papel (Outros lugares)</label><select id="pPapel"></select></div>
       <div class="professor-field"><label class="professor-label" for="pLink">Link</label><input class="professor-password" id="pLink" readonly></div>
       <div class="professor-actions"><button class="btn" type="button" id="pCopiar">Copiar link</button></div><p class="professor-status" id="pSt" aria-live="polite"></p>`);
     const sel = id => document.getElementById(id);
-    const atualizar = () => {
+    const atualizar = evento => {
       const caso = porId(sel('pCaso').value);
-      const papelAtual = sel('pPapel').value;
+      const papelAtual = evento?.target === sel('pModo') && !sel('pModo').value ? '' : sel('pPapel').value;
       sel('pPapel').innerHTML = '<option value="">Roda (sortear)</option>' + caso.papeis.map(p => `<option value="${esc(p.id)}">${esc(p.nome)} (${esc(p.papel)})</option>`).join('');
       if (caso.papeis.some(p => p.id === papelAtual)) sel('pPapel').value = papelAtual;
       sel('pPapel').disabled = sel('pModo').value === 'tc';
+      if (sel('pPapel').value && !sel('pModo').value) sel('pModo').value = 'ol';
       const u = new URL(location.href.split('?')[0].split('#')[0]);
       u.searchParams.set('caso', caso.id);
       if (sel('pModo').value) u.searchParams.set('modo', sel('pModo').value);
@@ -797,9 +869,9 @@
       const k = agora.getMinutes() + diaDoAno(agora);
       let ps = perspectivas(caso);
       if (q.get('modo')) ps = ps.filter(p => p.modo === q.get('modo'));
-      if (q.get('papel')) ps = ps.filter(p => p.papel === q.get('papel'));
+      if (q.get('papel') && q.get('modo') !== 'tc') ps = ps.filter(p => p.modo === 'ol' && p.papel === q.get('papel'));
       if (!ps.length) ps = perspectivas(caso);
-      const persp = ps[k % ps.length];
+      const persp = ps[Math.floor(Math.random() * ps.length)];
       novaPartida(caso, persp, ORDEM_ENFASES[k % 3], k);
       return;
     }

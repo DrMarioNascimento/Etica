@@ -1,3 +1,5 @@
+import { teveOportunidade } from './balanco.js?v=2.11b';
+
 // Cada par mantém o conflito e as estratégias de ação, com duas histórias diferentes.
 export const PARES = [
   {
@@ -38,7 +40,7 @@ export const PARES = [
         "Aguardar confirmação protege a pessoa contra exposição indevida. Se a alteração era real e ainda podia ser corrigida, a espera também pode ter consequências."
       ]
     },
-    opcoes: ['Repassar o relato a todo o grupo.', 'Levar o relato à pessoa responsável e dizer o que falta confirmar.', 'Esperar confirmação antes de encaminhar o relato.'],
+    opcoes: ['Repassar o relato a todo o grupo.', 'Encaminhar o relato à organização como informação a confirmar.', 'Esperar confirmação antes de encaminhar o relato.'],
     formas: [
       {
         titulo: 'A mensagem do campeonato',
@@ -94,7 +96,7 @@ export const PARES = [
         "Usar outro material preserva a finalidade de divulgar e reduz a exposição da pessoa. O conteúdo alternativo pode comunicar a atividade com outro efeito."
       ]
     },
-    opcoes: ['Publicar o material identificável no canal aberto.', 'Pedir autorização específica antes de publicar.', 'Divulgar a atividade usando outro material.'],
+    opcoes: ['Publicar o material no canal aberto como foi recebido.', 'Perguntar à pessoa se a publicação pode ir para o canal aberto.', 'Divulgar a atividade usando outro material.'],
     formas: [
       {
         titulo: 'O vídeo da oficina',
@@ -153,7 +155,7 @@ const CONTEXTOS = [
       texto: 'Você precisa desmontar o espaço de uma atividade. A pessoa a quem você pede ajuda reservou esse período para descansar.',
       urgencia: 'O espaço fecha logo e pediram que você confirme agora quem vai ficar.', rotulo: 'Conferir o que pode esperar',
       fato: 'A organização aceita que parte do material seja guardada no dia seguinte.' }],
-    opcoes: [['Pedir ajuda até terminar tudo.', 'Pedir ajuda apenas com as peças que exigem duas pessoas.', 'Reorganizar a tarefa com a equipe e preservar o descanso da pessoa.']],
+    opcoes: [['Pedir ajuda até terminar tudo.', 'Pedir ajuda apenas com as peças que exigem duas pessoas.', 'Dividir a tarefa entre as pessoas que estão na equipe.']],
     leituras: [['O pedido explicita a sua necessidade e transfere parte do custo para a outra pessoa.', 'O pedido delimita a ajuda e considera a necessidade de descanso.', 'A reorganização protege o descanso da outra pessoa e redistribui o trabalho.']]
   },
   {
@@ -264,7 +266,8 @@ export function cruzarRodadas(primeira, segunda) {
       antes,
       depois,
       repetiuEscolha: antes.escolha === depois.escolha,
-      repetiuConsulta: antes.consultou === depois.consultou
+      repetiuConsulta: teveOportunidade(antes) && teveOportunidade(depois)
+        ? antes.consultou === depois.consultou : null
     };
   });
 }

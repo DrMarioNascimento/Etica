@@ -56,7 +56,7 @@ async function abrir(codigo) {
       const info = await lerSala(codigo);
       if (!sv || !info) throw new Error("Não encontrei o estado salvo da sua sala. Você pode criar uma nova.");
       st = JSON.parse(sv);
-      sala = await retomarSala(codigo, aoEntrar, aoAcao);
+      sala = await retomarSala(codigo, aoEntrar, aoAcao, st);
       liberada = info.liberada;
     } else {
       sala = await abrirSala(JOGO, aoEntrar, aoAcao); st = estadoInicial(); liberada = true;
@@ -71,7 +71,7 @@ async function abrir(codigo) {
 }
 
 let seq = 0;
-function aoEntrar(nome, uid, reassumir, atual) {
+function aoEntrar(nome, uid, reassumir, atual, confirmacao) {
   if (st.encerrada) return { ok: false, erro: "Esta aula foi encerrada pelo professor." };
   if (atual && st.alunos[atual]) return { ok: true, id: atual };   // o mesmo celular de volta
   if (!nome) return { ok: false, erro: "Digite seu nome." };
@@ -81,6 +81,11 @@ function aoEntrar(nome, uid, reassumir, atual) {
     const sem = sala ? sala.sinalDe(ex) : Infinity;
     if (sem <= SEM_SINAL_S) return { ok: false, erro: "Esse nome já está na sala. Use outro nome (por exemplo, com o sobrenome)." };
     if (!reassumir) return { ok: false, cod: 412, erro: "Esse nome já está na sala, mas ninguém está usando agora. Se for você, toque em “Sou eu, voltar”." };
+    // Em outro aparelho, só o nome e a falta de sinal não comprovam identidade.
+    if (!/^[A-Z0-9]{5}$/.test(confirmacao || "") ||
+        !confirm(`Autorizar a troca de aparelho de ${st.alunos[ex].nome}?\n\nConfira com a pessoa se o novo aparelho mostra ${confirmacao}. Ao confirmar, os registros dela ficarão disponíveis nesse aparelho e o anterior perderá o acesso.`)) {
+      return { ok: false, erro: "A troca de aparelho não foi confirmada. Fale com o professor e tente novamente." };
+    }
     return { ok: true, id: ex };
   }
   if (!liberada) return { ok: false, erro: "Novas entradas estão fechadas. Fale com o professor." };
@@ -107,7 +112,9 @@ function painel() {
   const prof = montar(document.getElementById("prof"), () => renderProfessor(st), (a, el) => acaoProfessor(a, el, dispatch), () => {});
   subs.add(() => prof.draw()); prof.draw(true);
   setInterval(() => prof.draw(), 5000);   // o sinal dos celulares muda sem o estado mudar
-  subs.add(() => { sala.publicar(st); localStorage.setItem(CHAVE + ":" + sala.codigo, JSON.stringify(st)); });
+  const salvar = () => localStorage.setItem(CHAVE + ":" + sala.codigo, JSON.stringify(st));
+  subs.add(() => { salvar(); sala.publicar(st); });
+  window.addEventListener("pagehide", () => { if (agendado) salvar(); });
   sala.publicar(st);
   const status = document.getElementById("convite-status");
   document.getElementById("copiar").onclick = async () => {
@@ -132,7 +139,12 @@ function painel() {
   atualizarLib(); subs.add(atualizarLib);
   const sairDoPainel = async () => {
     if (!st.encerrada && !confirm("Sair sem encerrar a aula? O telão e os celulares precisarão esperar até você voltar ao painel.")) return;
-    sala.encerrar(); const b = await conectar(); await b.sair(); location.href = "../index.html";
+    try {
+      salvar();
+      sala.publicar(st);
+      await sala.encerrar();
+      const b = await conectar(); await b.sair(); location.href = "../index.html";
+    } catch { status.textContent = "A sala ainda não foi sincronizada. Confira a conexão e tente sair novamente."; }
   };
   document.getElementById("sair2").onclick = sairDoPainel;
   // R44: encerrar a aula para todos (reabrir desfaz); a barra fica sempre visível, mesmo rolando a tela

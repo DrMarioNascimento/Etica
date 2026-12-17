@@ -11,7 +11,7 @@ import { CHARS, CHAR_ORDER } from '@/lib/engine/data'
 import { pointsOf, stopOf } from '@/lib/engine/rules'
 import { EndingCompass } from './ending-compass'
 import { EndingDiary } from './ending-diary'
-import { EndingReflection } from './ending-reflection'
+import { EndingReflection, AntesDaBussola, useCaderno, SinteseDoBarco } from './ending-reflection'
 import { RetomadaSolo } from './retomada-solo'
 import { RouteMap } from './route-map'
 import { Meter } from './primitives'
@@ -19,11 +19,12 @@ import { useGame, useMeuChar } from './store'
 import { textoVisivel, verBarras } from '@/lib/engine/visao'
 import { asset } from '@/lib/asset'
 
-export function EndingScreen() {
+export function EndingScreen({ avisoSintese }: { avisoSintese?: string } = {}) {
   const { state, dispatch, clearSave } = useGame()
   const meu = useMeuChar()
   const outcome = state.outcome
-  const abrirEvidencia = (alvo: 'diario' | 'reflexao') => {
+  const caderno = useCaderno()
+  const abrirEvidencia = (alvo: 'diario' | 'reflexao' | 'bussola') => {
     setAba(alvo)
     document.getElementById('ending-tab-' + alvo)?.focus()
   }
@@ -54,17 +55,17 @@ export function EndingScreen() {
 
       <Tabs value={aba} onValueChange={setAba} className="gap-4">
         <TabsList className="grid h-12 w-full grid-cols-4">
-          <TabsTrigger value="desfecho" className="min-h-10 text-xs">
+          <TabsTrigger value="desfecho" className="min-h-11 text-xs">
             Desfecho
           </TabsTrigger>
-          <TabsTrigger id="ending-tab-diario" value="diario" className="min-h-10 text-xs">
+          <TabsTrigger id="ending-tab-diario" value="diario" className="min-h-11 text-xs">
             Diário
           </TabsTrigger>
-          <TabsTrigger value="bussola" className="min-h-10 text-xs">
-            Bússola
-          </TabsTrigger>
-          <TabsTrigger id="ending-tab-reflexao" value="reflexao" className="min-h-10 text-xs">
+          <TabsTrigger id="ending-tab-reflexao" value="reflexao" className="min-h-11 text-xs">
             Reflexão
+          </TabsTrigger>
+          <TabsTrigger id="ending-tab-bussola" value="bussola" className="min-h-11 text-xs">
+            Bússola
           </TabsTrigger>
         </TabsList>
 
@@ -124,13 +125,13 @@ export function EndingScreen() {
             </ul>
           </section>
           <section className="bg-card flex flex-col gap-2 rounded-2xl border p-4" aria-labelledby="ending-reflect-title">
-            <h2 id="ending-reflect-title" className="font-heading text-lg font-semibold">Para pensar</h2>
+            <h2 id="ending-reflect-title" className="font-heading text-lg font-semibold">Para pensar em particular</h2>
             <p className="leading-relaxed text-pretty">
-              Que registro do Diário ajuda você a explicar o que aconteceu nesta jornada? O que esse registro não permite concluir?
+              O que pesou para você? Volte ao Diário ou reflita em silêncio. Não é preciso responder à turma.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" className="min-h-11" onClick={() => abrirEvidencia('diario')}>Abrir Diário</Button>
-              <Button variant="secondary" className="min-h-11" onClick={() => abrirEvidencia('reflexao')}>Registrar reflexão</Button>
+              <Button variant="secondary" className="min-h-11" onClick={() => abrirEvidencia('reflexao')}>Reflexão pessoal</Button>
             </div>
           </section>
           {state.mode !== 'grupo' && (
@@ -145,13 +146,13 @@ export function EndingScreen() {
         </TabsContent>
 
         <TabsContent value="diario">
-          <EndingDiary />
+          <EndingDiary refletir={(id) => { caderno.selecionar(id); abrirEvidencia('reflexao') }} />
         </TabsContent>
         <TabsContent value="bussola">
-          <EndingCompass />
+          {caderno.aberta ? <><SinteseDoBarco aviso={avisoSintese} /><EndingCompass /></> : <AntesDaBussola caderno={caderno} navegar={abrirEvidencia} />}
         </TabsContent>
         <TabsContent value="reflexao">
-          <EndingReflection />
+          <EndingReflection caderno={caderno} navegar={abrirEvidencia} />
         </TabsContent>
       </Tabs>
     </main>

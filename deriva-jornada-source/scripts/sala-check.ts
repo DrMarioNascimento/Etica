@@ -8,7 +8,7 @@ import { OPPORTUNITIES } from '../lib/engine/opportunities'
 import { entrar, novaSala, sortear, tirarDaPartida, voltarParaPartida } from '../lib/sala/lobby'
 import { cargoRequests } from '../lib/engine/sim'
 import { frasesDeAviso } from '../lib/engine/funcoes'
-import { abrirEleicao, aplicarAcao, eleicaoAberta, iniciarPartida, repetirVotacao, sincronizar } from '../lib/sala/partida'
+import { visaoDe, abrirEleicao, aplicarAcao, eleicaoAberta, iniciarPartida, repetirVotacao, sincronizar } from '../lib/sala/partida'
 
 const n = Number(process.argv[2]) || 5
 const pontos = (Number(process.argv[3]) as 3 | 4 | 5) || 4
@@ -262,6 +262,20 @@ console.log(`fase final: ${fim.phase} em ${passos} passos | ponto ${fim.stop}/${
 console.log(`tamanho do estado publicado: ${(JSON.stringify({ estado: fim, quem: b.quem }).length / 1024).toFixed(0)} KB`)
 espera(fim.phase === 'ending', 'a viagem não chegou ao fim')
 espera(humanos.length === Math.min(n, 5), 'quantidade de pessoas reais errada')
+// Fechamento sem transmissão de anotações ou cédulas.
+const comando = ids.find(id => b.quem[id] === b.estado.captain)
+const tripulante = ids.find(id => id !== comando)
+if (comando && tripulante) {
+  const resumo = { type: 'SET_BOAT_SUMMARY', text: 'SÍNTESE-RESTRITA', version: 0 }
+  espera(!aplicarAcao(p, 1, tripulante, resumo).ok, 'síntese aceita fora do comando')
+  espera(!aplicarAcao(p, 1, comando, { type: 'SET_REFLECTION', text: 'pessoal' }).ok, 'anotação aceita pela rede')
+  espera(aplicarAcao(p, 1, comando, resumo).ok, 'síntese do comando recusada')
+  espera(!aplicarAcao(p, 1, comando, resumo).ok, 'edição desatualizada sobrescreveu o texto')
+  const publico = visaoDe(b)
+  espera(publico.versaoSintese === 1 && !JSON.stringify(publico).includes(resumo.text), 'síntese compartilhada no documento público')
+  espera(b.estado.boatSummary?.text === resumo.text, 'texto perdido pelo professor')
+  espera(publico.estado.decisions.every(d => !d.vote || (!d.vote.ballots.length && !d.vote.captainBallot)), 'registro nominal exposto')
+} else falhas.push('fechamento sem duas pessoas para testar a síntese')
 if (falhas.length) {
   console.log('FALHAS:\n- ' + [...new Set(falhas)].slice(0, 15).join('\n- '))
   process.exit(1)
