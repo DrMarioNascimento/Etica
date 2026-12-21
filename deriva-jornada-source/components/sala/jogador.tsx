@@ -3,14 +3,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { BASE } from '@/lib/asset'
-import { entrarNaSala, lerSala, normalizar, ouvirEstado } from '@/lib/sala/transporte'
-import { porBarco, type Lobby } from '@/lib/sala/lobby'
+import { entrarNaSala, enviarPing, lerSala, normalizar, ouvirEstado } from '@/lib/sala/transporte'
+import { EMOJIS, porBarco, type Lobby } from '@/lib/sala/lobby'
 import { Cartao, Icone, Pagina, Topo } from './comum'
 import { Tripulante } from './tripulante'
 
-export function Jogador({ codigoInicial, auto }: { codigoInicial: string; auto?: string }) {
+function JogadorCore({ codigoInicial, auto, aoEntrou, aoMudarId }: { codigoInicial: string; auto?: string; aoEntrou: (codigo: string) => void; aoMudarId: (dentro: boolean, codigo: string) => void }) {
   const [codigo, setCodigo] = useState(normalizar(codigoInicial))
   const [nome, setNome] = useState(auto || '')
+  const [emoji, setEmoji] = useState('')
   const [erro, setErro] = useState('')
   const [id, setId] = useState<string | null>(null)
   const [lobby, setLobby] = useState<Lobby | null>(null)
@@ -19,17 +20,19 @@ export function Jogador({ codigoInicial, auto }: { codigoInicial: string; auto?:
   const chave = (c: string) => 'deriva-aluno-' + c
 
   const entrar = useCallback(
-    async (reassumir: boolean, c = codigo, n = nome) => {
+    async (reassumir: boolean, c = codigo, n = nome, em = emoji) => {
       setOcupado(true)
       setErro('')
       setPedeConfirmar(false)
       try {
-        const novo = await entrarNaSala(c, n.trim(), reassumir)
+        const novo = await entrarNaSala(c, n.trim(), reassumir, em || undefined)
         try {
           if (!auto) localStorage.setItem('deriva-nome', n.trim())
+          if (!auto && em) localStorage.setItem('deriva-emoji', em)
           sessionStorage.setItem(chave(c), novo)
         } catch {}
         setId(novo)
+        aoEntrou(c)
       } catch (e) {
         const er = e as Error & { cod?: number }
         if (er.cod === 412) setPedeConfirmar(true)
@@ -37,7 +40,7 @@ export function Jogador({ codigoInicial, auto }: { codigoInicial: string; auto?:
       }
       setOcupado(false)
     },
-    [codigo, nome],
+    [codigo, nome, emoji],
   )
 
   useEffect(() => {
@@ -45,18 +48,41 @@ export function Jogador({ codigoInicial, auto }: { codigoInicial: string; auto?:
     try {
       salvo = auto ? null : sessionStorage.getItem(chave(normalizar(codigoInicial)))
       if (!auto && !nome) setNome(localStorage.getItem('deriva-nome') || '')
+      if (!auto) setEmoji(localStorage.getItem('deriva-emoji') || '')
     } catch {}
     if (salvo) setId(salvo)
-    else if (auto && codigoInicial.length === 5) entrar(true, normalizar(codigoInicial), auto)
+    else if (auto && codigoInicial.length === 5) {
+      const usados = new Set<string>()
+      const k = Number(new URLSearchParams(window.location.search).get('em'))
+      const em = EMOJIS[(Number.isFinite(k) && k >= 0 ? k : Math.floor(Math.random() * EMOJIS.length)) % EMOJIS.length]
+      setEmoji(em)
+      void usados
+      entrar(true, normalizar(codigoInicial), auto, em)
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
-    if (!id) return
+    if (!id && codigo.length !== 5) return
     let off: (() => void) | undefined
-    ouvirEstado<Lobby>(codigo, setLobby).then((f) => (off = f))
-    return () => off?.()
+    let vivo = true
+    ouvirEstado<Lobby>(codigo, setLobby).then((f) => (vivo ? (off = f) : f()))
+    return () => { vivo = false; off?.() }
   }, [id, codigo])
+
+  // sinal de vida: o professor vê quem está online
+  useEffect(() => {
+    if (!id) return
+    const f = () => void enviarPing(codigo).catch(() => {})
+    f()
+    const t = setInterval(f, 20000)
+    return () => clearInterval(t)
+  }, [id, codigo])
+
+  useEffect(() => { aoMudarId(!!id, codigo) }, [id, codigo, aoMudarId])
+  const usados = new Set((lobby?.participantes ?? []).map((p) => p.emoji).filter(Boolean) as string[])
+  const todosUsados = (lobby?.participantes.length ?? 0) >= EMOJIS.length
+  useEffect(() => { if (!id && emoji && !todosUsados && usados.has(emoji)) setEmoji('') }, [id, emoji, todosUsados, lobby]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!id) {
     return (
@@ -89,7 +115,28 @@ export function Jogador({ codigoInicial, auto }: { codigoInicial: string; auto?:
             aria-label="Seu nome"
             className="bg-background/60 h-12 w-full rounded-xl border px-4 text-base"
           />
-          <Button size="lg" className="h-12 w-full text-base" disabled={ocupado || codigo.length < 5 || !nome.trim()} onClick={() => entrar(false)}>
+          <div>
+            <p className="mb-1 text-sm font-medium">Escolha a sua figurinha</p>
+            <div role="radiogroup" aria-label="Figurinha" className="grid grid-cols-8 gap-1">
+              {EMOJIS.map((e) => {
+                const ocupado0 = !todosUsados && usados.has(e)
+                return (
+                  <button
+                    key={e}
+                    type="button"
+                    role="radio"
+                    aria-checked={emoji === e}
+                    disabled={ocupado0}
+                    onClick={() => setEmoji(e)}
+                    className={`grid aspect-square place-content-center rounded-lg border text-xl ${emoji === e ? 'border-primary bg-primary/30' : 'bg-background/60'} ${ocupado0 ? 'opacity-25' : ''}`}
+                  >
+                    {e}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <Button size="lg" className="h-12 w-full text-base" disabled={ocupado || codigo.length < 5 || nome.replace(/[^\p{L}]/gu, '').length < 2 || !emoji} onClick={() => entrar(false)}>
             {ocupado ? 'Entrando…' : 'Entrar'}
           </Button>
           {erro && (
@@ -108,7 +155,7 @@ export function Jogador({ codigoInicial, auto }: { codigoInicial: string; auto?:
               </Button>
             </div>
           )}
-          <p className="text-muted-foreground text-xs">Não precisa de cadastro.</p>
+          <p className="text-muted-foreground text-xs">Não precisa de cadastro. Nome com pelo menos 2 letras.</p>
         </Cartao>
         <a href={`${BASE}/?tripulacao=1`} className="text-muted-foreground text-center text-sm underline underline-offset-4">
           Voltar
@@ -220,4 +267,50 @@ export function Jogador({ codigoInicial, auto }: { codigoInicial: string; auto?:
 
 export async function salaExiste(c: string) {
   return !!(await lerSala(c).catch(() => null))
+}
+
+const MANUAL = [
+  ['⛵', 'Você vive o papel de uma pessoa da tripulação de um barco, junto com 3 a 5 pessoas da sua turma.'],
+  ['🧭', 'Cada pessoa tem uma função no barco. Quem comanda dá as ordens. Se o comando for posto em dúvida, o barco decide por votação.'],
+  ['💧', 'Água, comida, madeira e tempo acabam. Cada escolha gasta alguma coisa, e o mar não volta atrás.'],
+  ['👀', 'O seu celular mostra o que a sua função enxerga. Conversem com a tripulação antes de decidir.'],
+  ['❓', 'No fim, a viagem mostra o que cada decisão deixou para trás. Será que o seu barco chega inteiro?'],
+]
+
+export function Jogador({ codigoInicial, auto }: { codigoInicial: string; auto?: string }) {
+  const [manualAberto, setManualAberto] = useState(false)
+  const [dentro, setDentro] = useState(false)
+  const aoEntrou = useCallback((c: string) => {
+    try { if (sessionStorage.getItem('deriva-manual-' + c)) return } catch {}
+    setManualAberto(true)
+  }, [])
+  const aoMudarId = useCallback((d: boolean) => setDentro(d), [])
+  const [codigoManual, setCodigoManual] = useState(normalizar(codigoInicial))
+  const fechar = () => {
+    try { sessionStorage.setItem('deriva-manual-' + codigoManual, '1') } catch {}
+    setManualAberto(false)
+  }
+  return (
+    <>
+      <JogadorCore codigoInicial={codigoInicial} auto={auto} aoEntrou={(c) => { setCodigoManual(c); if (!auto) aoEntrou(c) }} aoMudarId={(d, c) => { aoMudarId(d); setCodigoManual(c) }} />
+      {dentro && !auto && (
+        <button type="button" aria-label="Manual do jogo" onClick={() => setManualAberto(true)} className="bg-background/80 fixed top-2 right-2 z-40 grid size-9 place-content-center rounded-full border font-serif text-lg italic">
+          i
+        </button>
+      )}
+      {manualAberto && (
+        <div role="dialog" aria-modal="true" aria-label="Manual do jogo" className="bg-background/95 fixed inset-0 z-[1000] grid place-content-center overflow-auto p-4">
+          <div className="bg-card mx-auto flex w-full max-w-sm flex-col gap-3 rounded-2xl border p-5">
+            <h2 className="font-heading text-2xl font-bold">Antes de zarpar</h2>
+            <ul className="flex flex-col gap-2 text-sm">
+              {MANUAL.map(([ic, t]) => (
+                <li key={t} className="flex gap-2"><span aria-hidden="true">{ic}</span><span>{t}</span></li>
+              ))}
+            </ul>
+            <Button className="h-12" onClick={fechar}>Entendi</Button>
+          </div>
+        </div>
+      )}
+    </>
+  )
 }

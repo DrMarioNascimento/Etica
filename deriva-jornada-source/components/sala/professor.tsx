@@ -10,6 +10,8 @@ import {
   MINUTOS_POR_PONTOS,
   mover,
   tirarDaPartida,
+  liberarVolta,
+  type ModoSala,
   voltarParaPartida,
   novaSala,
   podeComecar,
@@ -21,6 +23,7 @@ import {
 } from '@/lib/sala/lobby'
 import { BotaoProfessor, Cartao, Icone, Pagina, Qr, Topo, urlEntrada, urlTelao } from './comum'
 import { Resultados } from './resultados'
+import { Telao } from './telao'
 import { atualizarNomesRegistrados } from '@/lib/engine/nomes'
 import { abrirEleicao, aplicarAcao, barcoDaPessoa, iniciarPartida, ler, repetirVotacao, sincronizar, visaoDe, type Partida } from '@/lib/sala/partida'
 
@@ -40,6 +43,16 @@ export function Professor() {
   const partida = useRef<Partida | null>(null)
   const [versao, setVersao] = useState(0)
   const salvarEm = useRef<ReturnType<typeof setTimeout> | 0>(0)
+  const [modoEscolhido, setModoEscolhido] = useState<ModoSala>('ambos')
+  const [telaoVisto, setTelaoVisto] = useState(0)
+  const [agora, setAgora] = useState(Date.now())
+  const vistos = useRef<Record<string, number>>({})
+  const [painelAberto, setPainelAberto] = useState(false)
+  useEffect(() => {
+    const t = setInterval(() => setAgora(Date.now()), 5000)
+    return () => clearInterval(t)
+  }, [])
+  const telaoOnline = agora - telaoVisto < 30000
 
   const guardarPartida = useCallback(() => {
     if (salvarEm.current) return
@@ -87,7 +100,7 @@ export function Professor() {
 
   const tirarPessoa = (id: string) => {
     const p = lobbyRef.current?.participantes.find(x => x.id === id)
-    if (!p || !window.confirm(`Expulsar ${p.nome} da sala? A pessoa poderá voltar pelo mesmo código.`)) return
+    if (!p || !window.confirm(`Expulsar ${p.nome} da sala? A pessoa só volta quando você liberar a volta.`)) return
     mudar((l) => (l.fase === 'jogo' ? tirarDaPartida(l, id) : expulsar(l, id)))
   }
   const voltarPessoa = (id: string) => mudar((l) => voltarParaPartida(l, id))
@@ -137,13 +150,16 @@ export function Professor() {
   }, [lobby, versao])
 
   const aoEntrar = useCallback(
-    (nome: string, _uid: string, reassumir: boolean, atual?: string) => {
-      const r = entrar(lobbyRef.current!, nome, reassumir, atual)
+    (nome: string, uid: string, reassumir: boolean, atual?: string, emoji?: string) => {
+      const r = entrar(lobbyRef.current!, nome, reassumir, atual, emoji, uid)
+      if (r.ok && r.id) vistos.current[r.id] = Date.now()
       if (r.ok && r.lobby !== lobbyRef.current) aplicar(r.lobby)
       return { ok: r.ok, id: r.id, erro: r.erro, cod: r.cod }
     },
     [aplicar],
   )
+
+  const aoPing = useCallback((id: string) => { vistos.current[id] = Date.now() }, [])
 
   const abrir = useCallback(async (retomar: boolean) => {
     setErro('')
@@ -167,7 +183,7 @@ export function Professor() {
         try {
           const salvo = localStorage.getItem(CH + ':' + guardado)
           lobbyRef.current = salvo ? { ...novaSala(guardado), ...JSON.parse(salvo) } : novaSala(guardado)
-          s = await retomarSala(guardado, aoEntrar, aoAcao)
+          s = await retomarSala(guardado, aoEntrar, aoAcao, aoPing)
           try {
             const salva = localStorage.getItem('deriva-partida:' + guardado)
             if (salva && lobbyRef.current?.fase === 'jogo') {
@@ -186,10 +202,11 @@ export function Professor() {
       }
       if (!s) {
         lobbyRef.current = novaSala('')
-        s = await abrirSala('deriva-tripulacao', aoEntrar, aoAcao)
-        lobbyRef.current = novaSala(s.codigo)
+        s = await abrirSala('deriva-tripulacao', aoEntrar, aoAcao, modoEscolhido !== 'ambos', aoPing)
+        lobbyRef.current = { ...novaSala(s.codigo), modo: modoEscolhido, liberada: modoEscolhido !== 'ambos' }
       }
       sala.current = s
+      s.ouvirTelao((d) => { if (d) setTelaoVisto(Date.now()) })
       try {
         localStorage.setItem(CH, s.codigo)
       } catch {}
@@ -200,7 +217,7 @@ export function Professor() {
       setErro((e as Error).message || 'Não consegui abrir a sala.')
       setFase('preparar')
     }
-  }, [aoEntrar, aoAcao, aplicar, publicarBarcos])
+  }, [aoEntrar, aoAcao, aoPing, aplicar, publicarBarcos, modoEscolhido])
 
   const preparar = () => {
     try {
@@ -256,6 +273,15 @@ export function Professor() {
           {fase === 'login' && bancoPronto && <BotaoProfessor onClick={login}>Entrar com Google</BotaoProfessor>}
           {fase === 'login' && !bancoPronto && !erro && <p role="status" className="text-sm">Conectando…</p>}
           {fase === 'preparar' && <>
+            <div role="radiogroup" aria-label="Como você vai conduzir" className="flex flex-col gap-2">
+              <p className="text-sm font-medium">Como você vai conduzir?</p>
+              {([['ambos', '📱🖥️', 'Celular + telão', 'Você comanda pelo celular e a turma vê o telão. A entrada só libera depois que o telão conectar.'], ['celular', '📱', 'Só celular', 'Sem telão. A entrada abre na hora, com QR e código no celular.'], ['telao', '🖥️', 'Só telão', 'O telão é o seu painel: comande pelo PC ou pela TV da sala.']] as const).map(([m, ic, t, d]) => (
+                <button key={m} type="button" role="radio" aria-checked={modoEscolhido === m} onClick={() => setModoEscolhido(m)} className={`flex items-start gap-3 rounded-xl border p-3 text-left ${modoEscolhido === m ? 'border-primary bg-primary/20' : 'bg-background/40'}`}>
+                  <span className="text-2xl" aria-hidden="true">{ic}</span>
+                  <span><b className="block text-sm">{t}</b><span className="text-muted-foreground text-xs">{d}</span></span>
+                </button>
+              ))}
+            </div>
             {guardada && <Button className="h-12" onClick={() => void abrir(true)}>Retomar a sala {guardada}</Button>}
             <Button className="h-12" variant={guardada ? 'outline' : 'default'} onClick={() => void abrir(false)}>{guardada ? 'Criar nova sala' : 'Criar sala'}</Button>
           </>}
@@ -274,7 +300,9 @@ export function Professor() {
 
   const pronto = podeComecar(lobby)
   const nSem = semBarco(lobby).length
-  return (
+  const modo = lobby.modo ?? 'celular'
+  const entradaTravada = modo === 'ambos' && !telaoOnline
+  const painel = (
     <Pagina>
       <Topo rotulo="Modo tripulação · professor" titulo={`Sala ${lobby.codigo}`} />
       <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl border bg-black/20 p-1">
@@ -322,10 +350,12 @@ export function Professor() {
             }}>Copiar link de entrada</Button>
             {copia === 'ok' && <p role="status" className="text-xs">Link copiado.</p>}
             {copia === 'manual' && <input readOnly aria-label="Link de entrada para copiar" value={urlEntrada(lobby.codigo)} onFocus={(e) => e.currentTarget.select()} className="w-full rounded border bg-background/50 px-2 py-1 text-xs" />}
+            {modo === 'ambos' && <p role="status" className="text-xs">{telaoOnline ? '🖥️ Telão conectado.' : '🖥️ Abra o telão com o código para poder liberar a entrada.'}</p>}
             <label className="flex items-center justify-between gap-3 text-sm">
-              Entrada liberada
+              Liberar entrada
               <input
                 type="checkbox"
+                disabled={entradaTravada && !lobby.liberada}
                 checked={lobby.liberada}
                 onChange={(e) => {
                   mudar((l) => ({ ...l, liberada: e.target.checked }))
@@ -347,8 +377,9 @@ export function Professor() {
                 {lobby.participantes.map((p) => (
                   <li key={p.id} className="flex items-center gap-2 text-sm">
                     <span className="min-w-0 flex-1 truncate">
-                      {p.nome}
+                      <span aria-hidden="true">{p.emoji ?? '🙂'} </span>{p.nome}
                       {p.fora ? <span className="text-muted-foreground"> · fora</span> : null}
+                      {(() => { const v = vistos.current[p.id]; const seg = v ? Math.round((agora - v) / 1000) : null; return seg == null || seg > 45 ? <span className="text-destructive text-xs"> · sem sinal{seg != null ? ` há ${seg >= 120 ? Math.round(seg / 60) + ' min' : seg + ' s'}` : ''}</span> : <span className="text-xs text-emerald-400"> · online</span> })()}
                     </span>
                     {lobby.barcos > 0 && lobby.fase === 'sala' && (
                       <select
@@ -383,6 +414,20 @@ export function Professor() {
               </ul>
             )}
           </Cartao>
+
+          {(lobby.banidos ?? []).length > 0 && (
+            <Cartao>
+              <h2 className="font-heading text-lg font-bold">Quem foi expulso</h2>
+              <ul className="flex flex-col gap-1">
+                {(lobby.banidos ?? []).map((b) => (
+                  <li key={b.uid} className="flex items-center gap-2 text-sm">
+                    <span className="min-w-0 flex-1 truncate"><span aria-hidden="true">{b.emoji ?? '🙂'} </span>{b.nome}</span>
+                    <button aria-label={`Liberar a volta de ${b.nome}`} onClick={() => mudar((l) => liberarVolta(l, b.uid))} className="h-9 rounded-lg border px-2 text-xs">Liberar volta</button>
+                  </li>
+                ))}
+              </ul>
+            </Cartao>
+          )}
 
           <Cartao>
             <h2 className="font-heading text-lg font-bold">Trajeto</h2>
@@ -419,7 +464,7 @@ export function Professor() {
                 {Array.from({ length: lobby.barcos }, (_, i) => i + 1).map((b) => (
                   <li key={b} className="bg-background/50 rounded-xl border p-2 text-sm">
                     <b>Barco {b}</b> <span className="text-muted-foreground">({porBarco(lobby, b).length})</span>
-                    <div className="text-muted-foreground text-xs">{porBarco(lobby, b).map((p) => p.nome).join(', ')}</div>
+                    <div className="text-muted-foreground text-xs">{porBarco(lobby, b).map((p) => `${p.emoji ?? ''} ${p.nome}`.trim()).join(', ')}</div>
                   </li>
                 ))}
               </ul>
@@ -454,14 +499,19 @@ export function Professor() {
                 Abrir nova sala
               </Button>
             ) : (
+              <Button variant="outline" className="h-11" onClick={() => { try { sala.current?.encerrar() } catch {} ; sala.current = null; setLobby(null); preparar() }}>
+                Sair sem encerrar
+              </Button>
+            )}
+            {lobby.fase !== 'encerrada' && (
               <Button
                 variant="destructive"
                 className="h-11"
                 onClick={() => {
-                  if (window.confirm('Encerrar a sala? Todos saem.')) mudar((l) => ({ ...l, fase: 'encerrada', liberada: false }))
+                  if (window.confirm('Encerrar a aula? Celulares e telão vão mostrar que a aula acabou.')) mudar((l) => ({ ...l, fase: 'encerrada', liberada: false }))
                 }}
               >
-                Encerrar sala
+                Encerrar aula
               </Button>
             )}
           </Cartao>
@@ -469,4 +519,22 @@ export function Professor() {
       )}
     </Pagina>
   )
+  // Só telão: o telão é o painel. Os controles ficam num menu recolhível que a turma não vê.
+  if (modo === 'telao') {
+    return (
+      <>
+        <Telao codigoInicial={lobby.codigo} />
+        <button
+          type="button"
+          onClick={() => setPainelAberto((a) => !a)}
+          aria-expanded={painelAberto}
+          className="bg-background/80 fixed bottom-3 left-3 z-[60] h-11 rounded-xl border px-4 text-sm font-semibold opacity-60 hover:opacity-100"
+        >
+          {painelAberto ? 'Fechar painel' : '☰ Painel do professor'}
+        </button>
+        {painelAberto && <div className="bg-background fixed inset-0 z-50 overflow-auto pb-16">{painel}</div>}
+      </>
+    )
+  }
+  return painel
 }

@@ -169,6 +169,13 @@ export function Telao({ codigoInicial, embutido = false }: { codigoInicial: stri
               <p className="text-[3.4vmin]">
                 {lobby ? `${lobby.participantes.length} ${lobby.participantes.length === 1 ? 'pessoa' : 'pessoas'} na sala` : 'Conectando…'}
               </p>
+              {lobby && lobby.participantes.length > 0 && (
+                <ul className="flex max-w-[84vmin] flex-wrap justify-center gap-[1.2vmin]" aria-label="Quem já entrou">
+                  {lobby.participantes.map((p) => (
+                    <li key={p.id} className="flex flex-col items-center text-[1.8vmin]"><span className="text-[5vmin] leading-none">{p.emoji ?? '🙂'}</span>{p.nome}</li>
+                  ))}
+                </ul>
+              )}
               <p className="text-muted-foreground text-[2.2vmin]">Não precisa de cadastro.</p>
             </div>
           </div>
@@ -224,7 +231,7 @@ export function Telao({ codigoInicial, embutido = false }: { codigoInicial: stri
                   </span>
                   <Icone nome="bote-carregado" tam={48} /> Barco {b} · {corDoBarco(b).nome}
                 </div>
-                <div className="text-muted-foreground text-[2.4vmin]">{porBarco(lobby, b).map((p) => p.nome).join(' · ')}</div>
+                <div className="text-muted-foreground text-[2.4vmin]">{porBarco(lobby, b).map((p) => `${p.emoji ?? ''} ${p.nome}`.trim()).join(' · ')}</div>
               </li>
             ))}
           </ul>
