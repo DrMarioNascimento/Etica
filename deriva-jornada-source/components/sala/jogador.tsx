@@ -128,7 +128,7 @@ function JogadorCore({ codigoInicial, auto, aoEntrou, aoMudarId }: { codigoInici
                     aria-checked={emoji === e}
                     disabled={ocupado0}
                     onClick={() => setEmoji(e)}
-                    className={`grid aspect-square place-content-center rounded-lg border text-xl ${emoji === e ? 'border-primary bg-primary/30' : 'bg-background/60'} ${ocupado0 ? 'opacity-25' : ''}`}
+                    className={`grid aspect-square place-content-center rounded-lg border text-xl shadow-[inset_0_1px_0_#ffffff2b,0_4px_0_var(--edge),0_8px_14px_#0006] active:translate-y-[3px] active:shadow-[inset_0_2px_4px_#0005,0_1px_0_var(--edge)] transition-[transform,box-shadow] ${emoji === e ? 'border-primary bg-primary/30' : 'bg-[linear-gradient(180deg,#ffffff1c,#ffffff06)]'} ${ocupado0 ? 'opacity-25' : ''}`}
                   >
                     {e}
                   </button>

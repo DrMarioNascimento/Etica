@@ -276,7 +276,7 @@ export function Professor() {
             <div role="radiogroup" aria-label="Como você vai conduzir" className="flex flex-col gap-2">
               <p className="text-sm font-medium">Como você vai conduzir?</p>
               {([['ambos', '📱🖥️', 'Celular + telão', 'Você comanda pelo celular e a turma vê o telão. A entrada só libera depois que o telão conectar.'], ['celular', '📱', 'Só celular', 'Sem telão. A entrada abre na hora, com QR e código no celular.'], ['telao', '🖥️', 'Só telão', 'O telão é o seu painel: comande pelo PC ou pela TV da sala.']] as const).map(([m, ic, t, d]) => (
-                <button key={m} type="button" role="radio" aria-checked={modoEscolhido === m} onClick={() => setModoEscolhido(m)} className={`flex items-start gap-3 rounded-xl border p-3 text-left ${modoEscolhido === m ? 'border-primary bg-primary/20' : 'bg-background/40'}`}>
+                <button key={m} type="button" role="radio" aria-checked={modoEscolhido === m} onClick={() => setModoEscolhido(m)} className={`flex items-start gap-3 rounded-xl border p-3 text-left shadow-[inset_0_1px_0_#ffffff2b,0_4px_0_var(--edge),0_8px_14px_#0006] active:translate-y-[3px] active:shadow-[inset_0_2px_4px_#0005,0_1px_0_var(--edge)] transition-[transform,box-shadow] ${modoEscolhido === m ? 'border-primary bg-primary/20' : 'bg-[linear-gradient(180deg,#ffffff1c,#ffffff06)]'}`}>
                   <span className="text-2xl" aria-hidden="true">{ic}</span>
                   <span><b className="block text-sm">{t}</b><span className="text-muted-foreground text-xs">{d}</span></span>
                 </button>
@@ -422,7 +422,7 @@ export function Professor() {
                 {(lobby.banidos ?? []).map((b) => (
                   <li key={b.uid} className="flex items-center gap-2 text-sm">
                     <span className="min-w-0 flex-1 truncate"><span aria-hidden="true">{b.emoji ?? '🙂'} </span>{b.nome}</span>
-                    <button aria-label={`Liberar a volta de ${b.nome}`} onClick={() => mudar((l) => liberarVolta(l, b.uid))} className="h-9 rounded-lg border px-2 text-xs">Liberar volta</button>
+                    <button aria-label={`Liberar a volta de ${b.nome}`} onClick={() => mudar((l) => liberarVolta(l, b.uid))} className="h-9 rounded-lg border border-white/20 bg-[linear-gradient(180deg,#ffffff1c,#ffffff06)] px-2 text-xs shadow-[inset_0_1px_0_#ffffff2b,0_4px_0_var(--edge),0_8px_14px_#0006] active:translate-y-[3px] active:shadow-[inset_0_2px_4px_#0005,0_1px_0_var(--edge)] transition-[transform,box-shadow]">Liberar volta</button>
                   </li>
                 ))}
               </ul>
