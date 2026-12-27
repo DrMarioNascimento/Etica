@@ -53,17 +53,17 @@ export function EndingScreen() {
       </header>
 
       <Tabs value={aba} onValueChange={setAba} className="gap-4">
-        <TabsList className="grid h-12 w-full grid-cols-4">
-          <TabsTrigger value="desfecho" className="min-h-10 text-xs">
+        <TabsList className={state.mode === 'grupo' ? 'grid h-auto w-full grid-cols-4' : 'grid h-12 w-full grid-cols-4'}>
+          <TabsTrigger value="desfecho" className={state.mode === 'grupo' ? 'min-h-11 text-xs' : 'min-h-10 text-xs'}>
             Desfecho
           </TabsTrigger>
-          <TabsTrigger id="ending-tab-diario" value="diario" className="min-h-10 text-xs">
+          <TabsTrigger id="ending-tab-diario" value="diario" className={state.mode === 'grupo' ? 'min-h-11 text-xs' : 'min-h-10 text-xs'}>
             Diário
           </TabsTrigger>
-          <TabsTrigger value="bussola" className="min-h-10 text-xs">
+          <TabsTrigger value="bussola" className={state.mode === 'grupo' ? 'min-h-11 text-xs' : 'min-h-10 text-xs'}>
             Bússola
           </TabsTrigger>
-          <TabsTrigger id="ending-tab-reflexao" value="reflexao" className="min-h-10 text-xs">
+          <TabsTrigger id="ending-tab-reflexao" value="reflexao" className={state.mode === 'grupo' ? 'min-h-11 text-xs' : 'min-h-10 text-xs'}>
             Reflexão
           </TabsTrigger>
         </TabsList>

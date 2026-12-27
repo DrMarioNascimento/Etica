@@ -5,7 +5,7 @@
  */
 import { CHAR_ORDER } from '../lib/engine/data'
 import { OPPORTUNITIES } from '../lib/engine/opportunities'
-import { entrar, novaSala, sortear, tirarDaPartida, voltarParaPartida } from '../lib/sala/lobby'
+import { EMOJIS, entrar, novaSala, sortear, tirarDaPartida, voltarParaPartida } from '../lib/sala/lobby'
 import { cargoRequests } from '../lib/engine/sim'
 import { frasesDeAviso } from '../lib/engine/funcoes'
 import { abrirEleicao, aplicarAcao, eleicaoAberta, iniciarPartida, repetirVotacao, sincronizar } from '../lib/sala/partida'
@@ -14,7 +14,7 @@ const n = Number(process.argv[2]) || 5
 const pontos = (Number(process.argv[3]) as 3 | 4 | 5) || 4
 
 let l = novaSala('TESTE')
-for (let i = 1; i <= n; i++) l = entrar(l, `Pessoa ${i}`, false).lobby
+for (let i = 1; i <= n; i++) l = entrar(l, `Pessoa ${i}`, false, undefined, EMOJIS[i - 1]).lobby
 l = { ...l, tamanho: n, pontos, semente: 12345 }
 l = sortear(l)
 const p = iniciarPartida(l)
@@ -219,7 +219,7 @@ while (b.estado.phase !== 'ending' && passos++ < MAX) {
 {
   const q = novaSala('T2')
   let l2 = q
-  for (let i = 1; i <= 5; i++) l2 = entrar(l2, `P${i}`, false).lobby
+  for (let i = 1; i <= 5; i++) l2 = entrar(l2, `Par ${i}`, false, undefined, EMOJIS[i - 1]).lobby
   l2 = sortear({ ...l2, tamanho: 5, pontos: 4, semente: 99 })
   const p2 = iniciarPartida(l2)
   const b2 = p2.barcos[1]

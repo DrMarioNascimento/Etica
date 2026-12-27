@@ -312,7 +312,7 @@ export function Professor() {
             role="tab"
             aria-selected={aba === a}
             onClick={() => setAba(a)}
-            className={`h-10 rounded-lg text-sm font-semibold ${aba === a ? 'bg-primary/30' : 'text-muted-foreground'}`}
+            className={`h-11 rounded-lg text-sm font-semibold ${aba === a ? 'bg-primary/30' : 'text-muted-foreground'}`}
           >
             {a === 'sala' ? 'Sala e barcos' : 'Resultados'}
           </button>
@@ -320,7 +320,7 @@ export function Professor() {
       </div>
 
       {lobby.fase === 'jogo' && <div className="bg-background sticky top-0 z-30 flex items-center gap-3 py-2">
-        <Button className="h-11 w-full" onClick={() => mudar(l => ({ ...l, pausada: !l.pausada }))}>
+        <Button className="h-11 min-w-0 flex-1" onClick={() => mudar(l => ({ ...l, pausada: !l.pausada }))}>
           {lobby.pausada ? 'Retomar partida' : 'Pausar partida'}
         </Button>
         {lobby.pausada && <p role="status" className="shrink-0 text-xs">Partida pausada</p>}
@@ -333,7 +333,7 @@ export function Professor() {
         <>
           <Cartao>
             <div className="flex items-center gap-4">
-              <Qr texto={urlEntrada(lobby.codigo)} className="h-32 w-32 shrink-0" />
+              <Qr texto={urlEntrada(lobby.codigo)} className="h-24 w-24 shrink-0" />
               <div className="min-w-0">
                 <p className="text-muted-foreground text-xs">Código da sala</p>
                 <p className="font-mono text-4xl font-bold tracking-[0.2em]" data-testid="codigo">
@@ -386,7 +386,7 @@ export function Professor() {
                         aria-label={`Barco de ${p.nome}`}
                         value={p.barco ?? ''}
                         onChange={(e) => mudar((l) => mover(l, p.id, e.target.value ? Number(e.target.value) : null))}
-                        className="bg-background/60 h-9 rounded-lg border px-2 text-xs"
+                        className="bg-background/60 h-11 rounded-lg border px-2 text-xs"
                       >
                         <option value="">sem barco</option>
                         {Array.from({ length: lobby.barcos }, (_, i) => (
@@ -397,14 +397,14 @@ export function Professor() {
                       </select>
                     )}
                     {lobby.fase === 'jogo' && p.fora ? (
-                      <button aria-label={`Recolocar ${p.nome} na partida`} onClick={() => voltarPessoa(p.id)} className="h-9 rounded-lg border px-2 text-xs">
+                      <button aria-label={`Recolocar ${p.nome} na partida`} onClick={() => voltarPessoa(p.id)} className="h-11 rounded-lg border px-2 text-xs">
                         Recolocar
                       </button>
                     ) : (
                       <button
                         aria-label={`Expulsar ${p.nome} da sala`}
                         onClick={() => tirarPessoa(p.id)}
-                        className="text-destructive h-9 rounded-lg border px-2 text-xs"
+                        className="text-destructive h-11 rounded-lg border px-2 text-xs"
                       >
                         Expulsar
                       </button>
@@ -422,7 +422,7 @@ export function Professor() {
                 {(lobby.banidos ?? []).map((b) => (
                   <li key={b.uid} className="flex items-center gap-2 text-sm">
                     <span className="min-w-0 flex-1 truncate"><span aria-hidden="true">{b.emoji ?? '🙂'} </span>{b.nome}</span>
-                    <button aria-label={`Liberar a volta de ${b.nome}`} onClick={() => mudar((l) => liberarVolta(l, b.uid))} className="h-9 rounded-lg border border-white/20 bg-[linear-gradient(180deg,#ffffff1c,#ffffff06)] px-2 text-xs shadow-[inset_0_1px_0_#ffffff2b,0_4px_0_var(--edge),0_8px_14px_#0006] active:translate-y-[3px] active:shadow-[inset_0_2px_4px_#0005,0_1px_0_var(--edge)] transition-[transform,box-shadow]">Liberar volta</button>
+                    <button aria-label={`Liberar a volta de ${b.nome}`} onClick={() => mudar((l) => liberarVolta(l, b.uid))} className="h-11 rounded-lg border border-white/20 bg-[linear-gradient(180deg,#ffffff1c,#ffffff06)] px-2 text-xs shadow-[inset_0_1px_0_#ffffff2b,0_4px_0_var(--edge),0_8px_14px_#0006] active:translate-y-[3px] active:shadow-[inset_0_2px_4px_#0005,0_1px_0_var(--edge)] transition-[transform,box-shadow]">Liberar volta</button>
                   </li>
                 ))}
               </ul>

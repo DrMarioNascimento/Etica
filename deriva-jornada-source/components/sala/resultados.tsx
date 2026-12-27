@@ -58,7 +58,7 @@ export function Resultados({
             role="tab"
             aria-selected={visao === id}
             onClick={() => setVisao(id)}
-            className={`h-10 rounded-lg text-xs font-semibold ${visao === id ? 'bg-primary/30 text-foreground' : 'text-muted-foreground'}`}
+            className={`h-11 rounded-lg text-xs font-semibold ${visao === id ? 'bg-primary/30 text-foreground' : 'text-muted-foreground'}`}
           >
             {rot}
           </button>
@@ -136,11 +136,11 @@ export function Resultados({
                 </span>
                 {lobby.fase === 'jogo' &&
                   (p.fora ? (
-                    <button onClick={() => onVoltar?.(p.id)} className="h-9 rounded-lg border px-2 text-xs">
+                    <button onClick={() => onVoltar?.(p.id)} className="h-11 rounded-lg border px-2 text-xs">
                       Recolocar
                     </button>
                   ) : (
-                    <button onClick={() => onTirar?.(p.id)} className="text-destructive h-9 rounded-lg border px-2 text-xs">
+                    <button onClick={() => onTirar?.(p.id)} className="text-destructive h-11 rounded-lg border px-2 text-xs">
                       Expulsar da sala
                     </button>
                   ))}
