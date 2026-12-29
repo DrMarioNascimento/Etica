@@ -1,10 +1,30 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { porBarco, type Lobby } from '@/lib/sala/lobby'
 import type { Leitura } from '@/lib/sala/partida'
 import { CHARS } from '@/lib/engine/data'
 import { Icone } from './comum'
+import { BASE } from '@/lib/asset'
+
+type ItemTurma = { nome: string; avatar: string; situacao: string; resumo: string; linhas: Array<[string, string]> }
+declare global {
+  interface Window {
+    TurmaAoVivo?: { abrir: (c: Record<string, unknown>) => void; fechar: () => void; aberta: () => boolean }
+  }
+}
+
+/** Carrega o painel Turma ao vivo (mesmo formato do Laboratório do Pesquisador) só quando o professor pede. */
+function carregarTurma(): Promise<void> {
+  if (window.TurmaAoVivo) return Promise.resolve()
+  return new Promise((ok, falha) => {
+    const s = document.createElement('script')
+    s.src = `${BASE}/turma-ao-vivo.js`
+    s.onload = () => ok()
+    s.onerror = () => falha(new Error('turma'))
+    document.head.appendChild(s)
+  })
+}
 
 type Visao = 'turma' | 'barcos' | 'um'
 
@@ -25,6 +45,39 @@ const FASE: Record<string, string> = {
 
 const onde = (x: Leitura) => `${FASE[x.fase] ?? x.fase} · ponto ${x.ponto} de ${x.pontos}`
 
+/**
+ * Um cartão por barco, só com fatos que o painel já mostra (momento, tripulação, registros do diário).
+ * Sem nota, sem ranking e sem leitura ética: a discussão continua sendo feita em aula.
+ */
+export function itensDaTurma(lobby: Lobby, leituras: Leitura[]): ItemTurma[] {
+  return Array.from({ length: lobby.barcos }, (_, i) => i + 1).map((b) => {
+    const gente = porBarco(lobby, b)
+    const x = leituras.find((y) => y.barco === b)
+    const linhas: Array<[string, string]> = [['Tripulação', gente.map((p) => `${p.emoji ?? ''} ${p.nome}${p.fora ? ' (fora da partida)' : ''}`.trim()).join(', ') || 'ninguém']]
+    if (x) {
+      linhas.push(
+        ['Momento', onde(x)],
+        ['Capitão', x.capitao ? CHARS[x.capitao].name : 'ainda não escolhido'],
+        ['Casco', String(x.casco)],
+        ['Remo e casco', `${x.funcoes.remadas} ${x.funcoes.remadas === 1 ? 'registro' : 'registros'} de remo no diário`],
+        ['Navegação', `${x.funcoes.avisos} ${x.funcoes.avisos === 1 ? 'aviso registrado' : 'avisos registrados'}`],
+        ['Provisões', `${x.funcoes.pedidos} ${x.funcoes.pedidos === 1 ? 'pedido registrado' : 'pedidos registrados'} · água no estoque ${x.funcoes.agua}`],
+        ['Tensão a bordo', String(x.funcoes.tensao)],
+        ['Decisões registradas', String(x.decisoes)],
+        ['Objeções', `${x.objecoes} em ${x.ordens} ${x.ordens === 1 ? 'ordem dada' : 'ordens dadas'}`],
+      )
+      if (x.desfecho) linhas.push(['Desfecho', String(x.desfecho)])
+    }
+    return {
+      nome: `Barco ${b}`,
+      avatar: '⛵',
+      situacao: x ? (FASE[x.fase] ?? x.fase) : lobby.fase === 'encerrada' ? 'aula encerrada' : 'na sala',
+      resumo: `${gente.length} ${gente.length === 1 ? 'pessoa' : 'pessoas'}${x ? ` · ponto ${x.ponto} de ${x.pontos}` : ''}`,
+      linhas,
+    }
+  })
+}
+
 export function Resultados({
   lobby,
   leituras = [],
@@ -44,6 +97,26 @@ export function Resultados({
   const [barcoSel, setBarco] = useState(1)
   const barco = Math.min(barcoSel, Math.max(1, lobby.barcos))
   const barcos = Array.from({ length: lobby.barcos }, (_, i) => i + 1)
+  const [avisoTurma, setAvisoTurma] = useState('')
+  const dados = useRef({ lobby, leituras })
+  dados.current = { lobby, leituras }
+  const abrirTurma = () => {
+    setAvisoTurma('')
+    carregarTurma()
+      .then(() =>
+        window.TurmaAoVivo?.abrir({
+          titulo: 'DERIVA · Tripulação',
+          sala: dados.current.lobby.codigo,
+          um: 'barco',
+          varios: 'barcos',
+          coluna: 'Barco',
+          encerrada: dados.current.lobby.fase === 'encerrada',
+          itens: () => itensDaTurma(dados.current.lobby, dados.current.leituras),
+          nota: 'Cada cartão é um barco e traz só os registros da viagem. Não há nota nem classificação.',
+        }),
+      )
+      .catch(() => setAvisoTurma('Não consegui abrir os relatórios. Confira a conexão e tente de novo.'))
+  }
   const abas: Array<[Visao, string]> = [
     ['turma', 'Turma inteira'],
     ['barcos', 'Todos os barcos'],
@@ -51,6 +124,14 @@ export function Resultados({
   ]
   return (
     <div className="flex flex-col gap-3">
+      <button
+        onClick={abrirTurma}
+        disabled={!lobby.barcos}
+        className="bg-card flex h-12 items-center justify-center gap-2 rounded-xl border text-sm font-semibold shadow-[inset_0_1px_0_#ffffff2b,0_4px_0_var(--edge),0_8px_14px_#0006] active:translate-y-[3px] disabled:opacity-50"
+      >
+        Turma · relatórios
+      </button>
+      {avisoTurma && <p role="alert" className="text-destructive text-sm">{avisoTurma}</p>}
       <div role="tablist" className="grid grid-cols-3 gap-1 rounded-xl border bg-black/20 p-1">
         {abas.map(([id, rot]) => (
           <button

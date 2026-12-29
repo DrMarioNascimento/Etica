@@ -273,8 +273,8 @@ export function Professor() {
           {fase === 'login' && bancoPronto && <BotaoProfessor onClick={login}>Entrar com Google</BotaoProfessor>}
           {fase === 'login' && !bancoPronto && !erro && <p role="status" className="text-sm">Conectando…</p>}
           {fase === 'preparar' && <>
-            <div role="radiogroup" aria-label="Como você vai conduzir" className="flex flex-col gap-2">
-              <p className="text-sm font-medium">Como você vai conduzir?</p>
+            <div role="radiogroup" aria-label="Como você conduz" className="flex flex-col gap-2">
+              <p className="text-sm font-medium">Como você conduz</p>
               {([['ambos', '📱🖥️', 'Celular + telão', 'Você comanda pelo celular e a turma vê o telão. A entrada só libera depois que o telão conectar.'], ['celular', '📱', 'Só celular', 'Sem telão. A entrada abre na hora, com QR e código no celular.'], ['telao', '🖥️', 'Só telão', 'O telão é o seu painel: comande pelo PC ou pela TV da sala.']] as const).map(([m, ic, t, d]) => (
                 <button key={m} type="button" role="radio" aria-checked={modoEscolhido === m} onClick={() => setModoEscolhido(m)} className={`flex items-start gap-3 rounded-xl border p-3 text-left shadow-[inset_0_1px_0_#ffffff2b,0_4px_0_var(--edge),0_8px_14px_#0006] active:translate-y-[3px] active:shadow-[inset_0_2px_4px_#0005,0_1px_0_var(--edge)] transition-[transform,box-shadow] ${modoEscolhido === m ? 'border-primary bg-primary/20' : 'bg-[linear-gradient(180deg,#ffffff1c,#ffffff06)]'}`}>
                   <span className="text-2xl" aria-hidden="true">{ic}</span>
