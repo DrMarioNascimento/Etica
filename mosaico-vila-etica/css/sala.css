@@ -107,3 +107,5 @@ body.modo-telao.mostra-botoes .tl-fs, body.modo-telao.mostra-botoes .tl-abre, bo
 .vila-barra .btn { flex: 1; min-height: 44px; }
 .tl-preparo { display: none; position: absolute; left: 50%; top: 1.2cqw; transform: translateX(-50%); z-index: 6; padding: .6cqw 1.6cqw; border-radius: 99px; background: #f5b83d; color: #1a1403; font-weight: 800; font-size: 1.7cqw; box-shadow: 0 .3cqw 0 #8a6412; white-space: nowrap; }
 .telao.em-preparo .tl-preparo { display: block; }
+#painel-parado { position: fixed; inset: 0; z-index: 6000; display: grid; place-items: center; padding: 18px; background: rgba(4,9,15,.86); }
+#painel-parado .ent-card { max-width: 420px; width: 100%; }

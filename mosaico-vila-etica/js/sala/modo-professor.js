@@ -8,23 +8,27 @@ import { novoLocal } from "../views/aluno.js";
 import { passoAuto, perfilBot, papelBully } from "../bots.js";
 import { ico } from "../views/desenho.js";
 import { montar } from "../ui.js";
-import { conectar, abrirSala, retomarSala, lerSala } from "./transporte.js";
+import { conectar, abrirSala, retomarSala, lerSala, agoraSala, chaveEtapa } from "./transporte.js";
 
 import { JOGO, EMOJIS, CONDUCOES, linkAluno, linkTelao } from "./entrada.js";
 const CHAVE = "vilaetica-prof-sala";
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const app = document.getElementById("app");
-let st = estadoInicial(), sala = null, liberada = true, preparo = false;
+let st = estadoInicial(), sala = null, liberada = true, preparo = false, deslocado = false;
 // Como você conduz: celular + telão (padrão), só celular ou só telão. Fica guardado neste aparelho.
 const CH_CONDUZ = "vilaetica-conduz";
 const lerConduz = () => { const v = localStorage.getItem(CH_CONDUZ); return CONDUCOES.includes(v) ? v : "ambos"; };
 let conduz = lerConduz();
 // campos da sala que não passam pelo motor do jogo (modo de condução e sala em preparo): vão junto no estado publicado
-function marcar(campos) { st = { ...st, ...campos }; subs.forEach((f) => f()); }
+function marcar(campos) { if (deslocado) return; st = { ...st, ...campos }; sala?.publicar(); subs.forEach((f) => f()); }
 const subs = new Set(); let agendado = false;
 function dispatch(a) {
+  if (deslocado) return;
+  const antes = chaveEtapa(st);
   if (a.t === "remover" && st.alunos[a.id] && !st.alunos[a.id].auto) sala?.removerVinculo(a.id);
   st = reduzir(st, a);
+  if (chaveEtapa(st) !== antes || a.t === "voltar") st.inicioFase = agoraSala();
+  sala?.publicar();
   if (!agendado) { agendado = true; requestAnimationFrame(() => { agendado = false; subs.forEach((f) => f()); }); }
 }
 const topo = (sub) => `<div class="ent-topo">${ico("app-mosaico-vila")}<div><div class="ent-kicker">Sala de jogo · professor</div><div class="ent-titulo">Mosaico Vila Ética</div></div></div>${sub || ""}`;
@@ -56,9 +60,14 @@ function preparar(msg) {
         .map(([v, t, d]) => `<label class="cz-op"><input type="radio" name="conduz" value="${v}" ${conduz === v ? "checked" : ""}><span><b>${t}</b><small>${d}</small></span></label>`).join("")}</div>
     ${guardado ? '<button class="btn block" id="retomar">Retomar minha sala</button>' : ""}
     <button class="btn block" id="criar">Criar sala</button>
+    <button class="btn block" id="codigo-sala">Retomar por código</button>
     <p class="ent-erro" role="alert">${esc(msg || "")}</p><a class="ent-link" href="../index.html">Voltar à abertura</a></section></main>`;
   app.querySelectorAll('input[name="conduz"]').forEach((r) => { r.onchange = () => { conduz = r.value; localStorage.setItem(CH_CONDUZ, conduz); }; });
   document.getElementById("criar").onclick = () => abrir();
+  document.getElementById("codigo-sala").onclick = () => {
+    const cod = (prompt("Código da sua sala") || "").toUpperCase().trim();
+    if (cod && /^[A-Z0-9]{5}$/.test(cod)) abrir(cod);
+  };
   const retomar = document.getElementById("retomar");
   if (retomar) retomar.onclick = () => abrir(guardado);
 }
@@ -68,27 +77,48 @@ async function abrir(codigo) {
     if (codigo) {
       const sv = localStorage.getItem(CHAVE + ":" + codigo);
       const info = await lerSala(codigo);
-      if (!sv || !info) throw new Error("Não encontrei o estado salvo da sua sala. Você pode criar uma nova.");
-      st = JSON.parse(sv);
+      if (!info) throw new Error("Não encontrei o estado salvo da sua sala. Você pode criar uma nova.");
+      st = sv ? JSON.parse(sv) : null;
       sala = await retomarSala(codigo, aoEntrar, aoAcao);
       liberada = info.liberada; preparo = !!info.preparo;
-      if (CONDUCOES.includes(st.conduz)) conduz = st.conduz;   // a sala retomada segue como foi criada
     } else {
       liberada = conduz === "celular"; preparo = !liberada;   // só celular: entra na hora; com telão: nasce em preparo
       sala = await abrirSala(JOGO, aoEntrar, aoAcao, { liberada }); st = estadoInicial();
     }
-    st.conduz = conduz; st.preparo = preparo;
     seq = Number(localStorage.getItem(CHAVE + ":seq:" + sala.codigo)) || 0;
+    // a sala fica guardada no banco: outro aparelho retoma o comando e a aba anterior perde os botões
+    await sala.iniciar(
+      () => ({ privado: { st, seq }, publico: st, liberada: liberada && !st.encerrada, preparo: preparo && !liberada }),
+      (mem) => { st = mem.st; seq = mem.seq; },
+      (texto, fim) => {
+        const aviso = document.getElementById("rede-sala");
+        if (aviso) aviso.textContent = texto;
+        if (fim) {
+          deslocado = true;
+          document.querySelectorAll("button,input,select").forEach((el) => { el.disabled = true; });
+          // o painel se redesenha sozinho: a cortina garante que nenhum botão desta aba volte a parecer ativo
+          if (!document.getElementById("painel-parado")) {
+            window.TurmaAoVivo?.fechar();
+            document.body.insertAdjacentHTML("beforeend", `<div id="painel-parado" role="alertdialog" aria-modal="true" aria-label="Painel parado"><div class="ent-card escuro"><h2>Outro painel assumiu a sala</h2><p class="ent-aviso">Esta aba não comanda mais a aula. Nada do que foi feito se perdeu.</p><button class="btn block" id="recarregar-painel">Recarregar para retomar o comando aqui</button></div></div>`);
+            document.getElementById("recarregar-painel").onclick = () => location.reload();
+          }
+        }
+      }
+    );
+    if (!st) throw new Error("A sala antiga depende da cópia do navegador original.");
+    if (codigo && CONDUCOES.includes(st.conduz)) conduz = st.conduz;   // a sala retomada segue como foi criada
+    st.conduz = conduz; st.preparo = preparo && !liberada;
+    st.inicioFase ||= agoraSala();
     st.codigo = sala.codigo;
     localStorage.setItem(CHAVE, sala.codigo);
     localStorage.setItem(CHAVE + ":" + sala.codigo, JSON.stringify(st));
     ligarSinal((id) => (st.alunos[id]?.auto ? null : sala.sinalDe(id)));
     painel();
-  } catch (e) { preparar(e.message || "Não consegui abrir a sala."); }
+  } catch (e) { sala?.cancelar(); preparar(e.message || "Não consegui abrir a sala."); }
 }
 
 let seq = 0;
-function aoEntrar(nome, uid, reassumir, atual, emoji) {
+function aoEntrar(nome, uid, reassumir, atual, forma, emoji) {
   if (st.encerrada) return { ok: false, erro: "Esta aula foi encerrada pelo professor." };
   if (atual && st.alunos[atual]) return { ok: true, id: atual };   // o mesmo celular de volta
   if (!nome) return { ok: false, erro: "Digite seu nome." };
@@ -113,7 +143,11 @@ function aoEntrar(nome, uid, reassumir, atual, emoji) {
   dispatch({ t: "entrar", id, nome, emoji: fig });
   return { ok: true, id };
 }
-function aoAcao(a, id) { if (!st.encerrada && st.alunos[id]) dispatch(a); }
+function aoAcao(a, id, etapa) {
+  if (st.encerrada || !st.alunos[id] || (etapa && etapa !== chaveEtapa(st))) return false;
+  dispatch(a);
+  return true;
+}
 
 function painel() {
   const raiz = new URL("../", location.href);
@@ -128,7 +162,7 @@ function painel() {
       <p class="ent-aviso cz-modo">Como você conduz: <b>${ROT[conduz]}</b></p>
       <button class="btn ok block" id="liberar" hidden>Liberar entrada</button>
       <div class="row pro-convite-acoes"><button class="btn sm sec" id="copiar">Copiar link de entrada</button>${soTelao ? "" : soCelular ? `<button class="btn contorno" id="ver-vila">${ico("telao")}Ver a tela da vila</button>` : `<a class="btn contorno" href="${telaoLink}" target="_blank" rel="noopener">Abrir telão</a>`}
-      <button class="btn sm sec" id="lib"></button><button class="btn sm sec" id="turma">Turma · relatórios</button></div><p id="convite-status" class="ent-aviso" role="status"></p><input class="ent-nome" hidden readonly aria-label="Link de entrada" id="link-copiavel" value="${esc(link)}"></div>`;
+      <button class="btn sm sec" id="lib"></button><button class="btn sm sec" id="turma">Turma · relatórios</button></div><p id="rede-sala" class="ent-erro" role="alert"></p><p id="convite-status" class="ent-aviso" role="status"></p><input class="ent-nome" hidden readonly aria-label="Link de entrada" id="link-copiavel" value="${esc(link)}"></div>`;
   const corpo = `<div class="ent-wrap">${convite}<div id="prof" class="card"></div></div>
     <div class="pro-barra"><button class="btn sm red" id="encerrar">Encerrar a aula</button><button class="btn sm sec" id="sair2">Sair do painel</button></div>`;
   // Só telão: a projeção ocupa a tela e o painel fica numa gaveta que quem conduz abre e fecha
@@ -156,8 +190,8 @@ function painel() {
   const prof = montar(document.getElementById("prof"), () => renderProfessor(st), (a, el) => acaoProfessor(a, el, dispatch), () => {});
   subs.add(() => prof.draw()); prof.draw(true);
   setInterval(() => prof.draw(), 5000);   // o sinal dos celulares muda sem o estado mudar
-  subs.add(() => { sala.publicar(st); localStorage.setItem(CHAVE + ":" + sala.codigo, JSON.stringify(st)); });
-  sala.publicar(st);
+  subs.add(() => { sala.publicar(); localStorage.setItem(CHAVE + ":" + sala.codigo, JSON.stringify(st)); });
+  sala.publicar();
   const status = document.getElementById("convite-status");
   document.getElementById("copiar").onclick = async () => {
     const campo = document.getElementById("link-copiavel");
@@ -176,14 +210,15 @@ function painel() {
   };
   liberar.onclick = async () => {
     liberar.disabled = true;
-    try { await sala.entradaLiberada(true); liberada = true; preparo = false; marcar({ preparo: false }); status.textContent = "Entrada liberada. Mostre o QR ou o código."; }
-    catch { status.textContent = "Não consegui liberar a entrada. Tente de novo."; }
+    liberada = true; preparo = false; marcar({ preparo: false });
+    try { await sala.salvar(); status.textContent = "Entrada liberada. Mostre o QR ou o código."; }
+    catch { status.textContent = "Entrada liberada neste painel. A gravação ainda não foi confirmada: mantenha a página aberta."; }
     liberar.disabled = false; atualizarLib();
   };
   lib.onclick = async () => {
     lib.disabled = true;
     try {
-      await sala.entradaLiberada(!liberada); liberada = !liberada; preparo = false;
+      liberada = !liberada; preparo = false; sala.publicar(); await sala.salvar();
       status.textContent = liberada ? "Novas entradas abertas." : "Novas entradas fechadas. Quem já entrou pode voltar.";
     } catch { status.textContent = "Não consegui alterar as entradas. Tente de novo."; }
     atualizarLib();
@@ -198,7 +233,7 @@ function painel() {
   if (verVila) verVila.onclick = () => abrirTelaDaVila(() => st, qr);
   const sairDoPainel = async () => {
     if (!st.encerrada && !confirm("Sair sem encerrar a aula? O telão e os celulares precisarão esperar até você voltar ao painel.")) return;
-    sala.encerrar(); const b = await conectar(); await b.sair(); location.href = "../index.html";
+    try { await sala.encerrar(); } catch { return; } const b = await conectar(); await b.sair(); location.href = "../index.html";
   };
   document.getElementById("sair2").onclick = sairDoPainel;
   // R44: encerrar a aula para todos (reabrir desfaz); a barra fica sempre visível, mesmo rolando a tela
@@ -206,16 +241,15 @@ function painel() {
   enc.onclick = async () => {
     if (st.encerrada) { dispatch({ t: "reabrir" }); return; }
     if (!confirm("Encerrar a aula para todos? O telão e os celulares mostram “Aula encerrada”. Os dados ficam guardados e você pode reabrir depois.")) return;
-    try { await sala.entradaLiberada(false); }
-    catch { status.textContent = "Não consegui encerrar a aula. Tente de novo."; return; }
     liberada = false; dispatch({ t: "encerrar" });
+    await sala.salvar().catch(() => {});
   };
   const barra = () => { enc.textContent = st.encerrada ? "Reabrir a aula" : "Encerrar a aula"; enc.className = "btn sm " + (st.encerrada ? "ok" : "red"); };
   subs.add(barra); barra();
   // os vizinhos automáticos jogam sempre; na sala real, quem roda isto é o aparelho de quem conduz
   const locs = {};
   setInterval(() => {
-    if (st.encerrada) return;
+    if (st.encerrada || deslocado) return;
     for (const id of st.ordem) {
       if (!st.alunos[id]?.auto) continue;
       const i = 500 + +id.slice(1);
