@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { BASE } from '@/lib/asset'
 import { entrarNaSala, enviarPing, lerSala, normalizar, ouvirEstado } from '@/lib/sala/transporte'
@@ -61,6 +61,19 @@ function JogadorCore({ codigoInicial, auto, aoEntrou, aoMudarId }: { codigoInici
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // Simulador: a pessoa simulada chega antes de a entrada ser liberada (o telão do simulador é o que destrava a sala).
+  // Ela tenta de novo a cada 3 s, até entrar. O relógio não depende de a mensagem de erro mudar.
+  const parada = useRef({ erro: '', ocupado: false })
+  parada.current = { erro, ocupado }
+  useEffect(() => {
+    if (!auto || id || codigo.length !== 5 || !emoji) return
+    const t = setInterval(() => {
+      if (parada.current.erro && !parada.current.ocupado) void entrar(true, codigo, auto, emoji)
+    }, 3000)
+    return () => clearInterval(t)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, id, codigo, emoji])
 
   useEffect(() => {
     if (!id && codigo.length !== 5) return

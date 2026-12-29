@@ -7,6 +7,7 @@ import { iconeFamilia, ico } from "./views/desenho.js";
 import { montar, setPath } from "./ui.js";
 import { passoBot, passoAuto, NOMES, perfilBot, papelBully } from "./bots.js";
 import { tickLazer, tocar } from "./views/lazer.js";
+import { EMOJIS } from "./sala/entrada.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 let st = estadoInicial();
@@ -97,7 +98,7 @@ function montarTurma() {
 function novaSala() {
   st = estadoInicial();
   for (const k of Object.keys(locs)) delete locs[k];
-  for (let i = 0; i < nAlunos; i++) dispatch({ t: "entrar", id: `a${i + 1}`, nome: NOMES[i] });
+  for (let i = 0; i < nAlunos; i++) dispatch({ t: "entrar", id: `a${i + 1}`, nome: NOMES[i], emoji: EMOJIS[i % EMOJIS.length] });   // cada pessoa simulada com a sua figurinha, como na sala real
   montarTurma();
 }
 let faseAnt = st.fase;
