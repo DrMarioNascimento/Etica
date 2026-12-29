@@ -113,7 +113,7 @@ export function reduzir(st, a) {
   switch (a.t) {
     case "entrar":
       if (s.fase !== "entrada" || s.alunos[a.id]) break;
-      s.alunos[a.id] = { id: a.id, nome: String(a.nome).trim().slice(0, 24), fam: null, achou: false };
+      s.alunos[a.id] = { id: a.id, nome: String(a.nome).trim().slice(0, 24), emoji: String(a.emoji || "").slice(0, 8), fam: null, achou: false };
       s.ordem.push(a.id); s.pessoal[a.id] = 0;
       break;
     case "sortear": {

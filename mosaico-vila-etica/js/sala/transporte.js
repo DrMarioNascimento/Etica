@@ -113,13 +113,14 @@ export async function conectar() {
 const PUB_MIN_MS = 250;
 const ACOES_DO_ALUNO = new Set(['achei', 'alvara', 'controle', 'lance', 'lazer', 'mente', 'palpite', 'palpitePct', 'pequena', 'prever', 'propor', 'quem', 'voto', 'final']);
 
-export async function abrirSala(jogo, aoEntrar, aoAcao) {
+export async function abrirSala(jogo, aoEntrar, aoAcao, opc = {}) {
+  const liberada = opc.liberada !== false;   // sala em preparo nasce travada: ninguém entra antes de “Liberar entrada”
   const b = await conectar();
   const uid = await b.identificar();
   let codigo = null;
   for (let i = 0; i < 8; i++) { const c = gerarCodigo(); if (!(await b.ler('salas/' + c))) { codigo = c; break; } }
   if (!codigo) throw new Error('Não consegui um código livre. Tente de novo.');
-  await b.criar('salas/' + codigo, { dono: uid, jogo, info: JSON.stringify({ jogo, liberada: true }), criadaEm: b.agora() });
+  await b.criar('salas/' + codigo, { dono: uid, jogo, info: JSON.stringify({ jogo, liberada, preparo: !liberada }), criadaEm: b.agora() });
   return ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao);
 }
 
@@ -156,7 +157,7 @@ function ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao) {
     try {
       const j = JSON.parse(p.j || '{}');
       if (p.tipo === 'entrar') {
-        const r = aoEntrar(String(j.nome || '').trim().slice(0, 24), p.uid, !!j.reassumir, mapa.get(p.uid));
+        const r = aoEntrar(String(j.nome || '').trim().slice(0, 24), p.uid, !!j.reassumir, mapa.get(p.uid), String(j.emoji || '').slice(0, 8));
         if (!r || !r.ok) { await responder(id, { ok: false, erro: (r && r.erro) || 'A entrada não está liberada.', dados: { cod: r && r.cod } }, p.uid); return; }
         const idJogo = r.id;
         if (mapa.get(p.uid) !== idJogo) {
@@ -189,7 +190,7 @@ function ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao) {
       for (const [u, i] of mapa) if (i === id) mapa.delete(u);
       sinais.delete(id); salvarMapa();
     },
-    entradaLiberada(sim) { return b.atualizar('salas/' + codigo, { info: JSON.stringify({ jogo: JOGO, liberada: !!sim }) }); },
+    entradaLiberada(sim, preparo = false) { return b.atualizar('salas/' + codigo, { info: JSON.stringify({ jogo: JOGO, liberada: !!sim, preparo: !!preparo && !sim }) }); },
     ouvirTelao(cb) { return b.ouvir(`salas/${codigo}/presenca/telao`, cb); },
     encerrar() { desligar.forEach((f) => f && f()); clearTimeout(timer); }
   };
@@ -202,7 +203,7 @@ export async function lerSala(codigo) {
   if (!s) return null;
   let info = {}; try { info = JSON.parse(s.info || '{}'); } catch {}
   if ((s.jogo || info.jogo) !== JOGO) return null;
-  return { jogo: JOGO, liberada: info.liberada !== false };
+  return { jogo: JOGO, liberada: info.liberada !== false, preparo: info.preparo === true && info.liberada === false };
 }
 
 export async function ouvirEstado(codigo, cb, erro) {
@@ -216,12 +217,12 @@ export async function marcarPresencaTelao(codigo) {
   f(); return setInterval(f, 10000);
 }
 
-export async function entrarNaSala(codigo, nome, reassumir) {
+export async function entrarNaSala(codigo, nome, reassumir, emoji = '') {
   const b = await conectar(); const uid = await b.identificar();
   const info = await lerSala(codigo);
   if (!info) throw new Error('Sala não encontrada. Confira o código.');
   // Quem conduz valida a entrada depois de verificar o vínculo anterior; fechar novas entradas não bloqueia retorno.
-  const id = await b.adicionar(`salas/${codigo}/pedidos`, { uid, tipo: 'entrar', j: JSON.stringify({ nome, reassumir: !!reassumir }), em: b.agora() });
+  const id = await b.adicionar(`salas/${codigo}/pedidos`, { uid, tipo: 'entrar', j: JSON.stringify({ nome, reassumir: !!reassumir, emoji }), em: b.agora() });
   return new Promise((resolve, reject) => {
     let off, timer;
     const limpar = () => { clearTimeout(timer); off?.(); };

@@ -27,7 +27,7 @@ async function ligar() {
   if (!info) { pedirCodigo("Sala não encontrada. Confira o código."); return; }
   marcarPresencaTelao(codigo);
   document.body.classList.add("so-telao");
-  app.innerHTML = `<div class="telao" id="telao"><button class="btn sm sec fsbtn" id="fs">⛶ Tela cheia</button><div id="telaoIn"></div></div>`;
+  app.innerHTML = `<div class="telao" id="telao"><button class="btn sm sec fsbtn" id="fs">⛶ Tela cheia</button><div id="telaoIn"></div><div class="tl-preparo" role="status">Sala em preparo · a entrada abre em instantes</div></div>`;
   const telao = document.getElementById("telao"), tin = document.getElementById("telaoIn"), fs = document.getElementById("fs");
   const link = linkAluno(new URL("../", location.href), codigo);
   let qr = ""; try { qr = window.MosaicoQR ? window.MosaicoQR.svg(link, { rotulo: "Código QR para entrar na sala " + codigo }) : ""; } catch {}
@@ -35,6 +35,7 @@ async function ligar() {
   ouvirEstado(codigo, (st) => {
     ultimo = st;
     tin.innerHTML = renderTelao(st, qr ? `<div class="pro-qr">${qr}</div>` : "");
+    telao.classList.toggle("em-preparo", !!st.preparo && st.fase === "entrada" && !st.encerrada);
     telao.dataset.ano = st.ano || 1;
   }, () => pedirCodigo("Não consegui abrir o telão desta sala."));
   fs.onclick = () => {

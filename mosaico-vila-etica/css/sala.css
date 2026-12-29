@@ -65,3 +65,45 @@ a.btn.professor { flex-direction: column; gap: 2px; }
 }
 
 .ent-card [hidden] { display: none !important; }
+
+
+/* ---- Padrão de entrada (29/12/2026): figurinha, Como você conduz, Liberar entrada, Só telão e tela da vila no celular ---- */
+.fig-grade { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; }
+.fig-grade button { aspect-ratio: 1; min-height: 36px; border-radius: 10px; border: 1px solid var(--line); background: linear-gradient(180deg, var(--card2), var(--card)); font-size: 20px; line-height: 1; padding: 0; cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 3px 0 rgba(0,0,0,.45); }
+.fig-grade button:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255,255,255,.16), 0 1px 0 rgba(0,0,0,.45); }
+.fig-grade button[aria-checked="true"] { border-color: var(--o2); background: linear-gradient(180deg, #5b4a12, #2e2407); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 3px 0 #1a1403, 0 0 0 2px var(--o2); }
+.fig-grade button:disabled { opacity: .22; cursor: not-allowed; box-shadow: none; }
+.cz-grupo { display: flex; flex-direction: column; gap: 8px; }
+.cz-op { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: linear-gradient(180deg, var(--card2), var(--card)); cursor: pointer; min-height: 48px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 4px 0 rgba(0,0,0,.4); }
+.cz-op:has(input:checked) { border-color: var(--o2); box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 4px 0 rgba(0,0,0,.4), 0 0 0 2px var(--o2); }
+.cz-op input { width: 22px; height: 22px; margin: 2px 0 0; flex: 0 0 auto; accent-color: #f5b83d; }
+.cz-op b { display: block; font-size: 15.5px; }
+.cz-op small { display: block; font-size: 12.5px; color: var(--tx2); line-height: 1.35; margin-top: 2px; }
+.cz-modo { margin-top: 2px; }
+.pp-reserva { border: 1px dashed var(--line); border-radius: 14px; padding: 8px 10px; }
+.pp-reserva summary { cursor: pointer; font-weight: 700; font-size: 13px; min-height: 32px; }
+.sala-preparo { text-align: center; padding: 10px 12px; border-radius: 14px; border: 1px solid #a37a1f; background: rgba(245,184,61,.12); color: var(--o2); font-weight: 700; }
+/* Só telão: a projeção ocupa a tela; o painel fica numa gaveta */
+body.modo-telao { margin: 0; overflow: hidden; }
+body.modo-telao > footer { display: none !important; }
+body.modo-telao .telao { position: fixed; inset: 0; width: 100vw; height: 100vh; aspect-ratio: auto; border-radius: 0; }
+/* os dois botões só aparecem quando o mouse mexe (ou no toque): não cobrem a projeção */
+body.modo-telao .tl-fs { position: fixed; left: 12px; bottom: 12px; z-index: 40; }
+body.modo-telao .tl-abre { position: fixed; right: 12px; bottom: 12px; z-index: 40; padding: 8px 14px; font-size: .95rem; }
+body.modo-telao .tl-fs, body.modo-telao .tl-abre { opacity: 0; pointer-events: none; transition: opacity .25s; }
+body.modo-telao.mostra-botoes .tl-fs, body.modo-telao.mostra-botoes .tl-abre, body.modo-telao .tl-fs:focus-visible, body.modo-telao .tl-abre:focus-visible { opacity: .95; pointer-events: auto; }
+.pro-gaveta { position: fixed; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); z-index: 60; overflow: auto; -webkit-overflow-scrolling: touch; background: #07111f; border-left: 1px solid var(--line); box-shadow: -14px 0 30px rgba(0,0,0,.5); }
+.pro-gaveta[hidden] { display: none; }
+.pro-gaveta .ent-wrap { padding: 12px 12px 18px; gap: 12px; }
+/* Tela da vila no celular (Só celular) */
+#vila-tela { position: fixed; inset: 0; z-index: 80; background: #04090f; overflow: hidden; }
+#vila-tela .vt-gira { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: grid; place-items: center; }
+#vila-tela .telao { border-radius: 0; aspect-ratio: auto; }
+#vila-tela .vt-fecha { position: fixed; left: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 82; opacity: .92; min-height: 44px; }
+#vila-tela.deitada .vt-fecha { left: 8px; top: calc(8px + env(safe-area-inset-top)); bottom: auto; transform: rotate(90deg); transform-origin: 0 0; translate: 44px 0; }
+.vila-barra { position: sticky; top: 0; z-index: 30; display: flex; padding: 6px 10px; background: rgba(7,17,31,.96); border-bottom: 1px solid var(--line); }
+.vila-barra .btn { flex: 1; min-height: 44px; }
+.tl-preparo { display: none; position: absolute; left: 50%; top: 1.2cqw; transform: translateX(-50%); z-index: 6; padding: .6cqw 1.6cqw; border-radius: 99px; background: #f5b83d; color: #1a1403; font-weight: 800; font-size: 1.7cqw; box-shadow: 0 .3cqw 0 #8a6412; white-space: nowrap; }
+.telao.em-preparo .tl-preparo { display: block; }

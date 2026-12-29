@@ -44,6 +44,13 @@ A rota direta do simulador pede a conta Google autorizada e o código de uma sal
 dessa mesma conta. A autorização abre o ensaio local existente: ele não executa
 comandos, não muda a turma e não envia seus dados à sala real.
 
+### Padrão de entrada — 29/12/2026
+
+- **Figurinha:** o participante digita o nome e escolhe uma das 40 figurinhas (sem repetir até 40 pessoas). Ela aparece ao lado do nome no painel do professor e nos relatórios.
+- **Como você conduz:** ao preparar a sala, o professor escolhe entre **Celular + telão** (comanda pelo celular e projeta o telão), **Só celular** (sem projetor: a tela da vila abre deitada no celular de cada pessoa, pelo botão no topo) e **Só telão** (o computador ligado à TV mostra o telão e o painel fica numa gaveta que abre e fecha; os botões só aparecem quando o mouse mexe).
+- **Liberar entrada:** com telão, a sala nasce em preparo e ninguém entra antes de o professor tocar em Liberar entrada. No modo Só celular a entrada já nasce liberada. Fechar e reabrir entradas continuam valendo depois.
+- **Turma · relatórios:** grade com um cartão por participante, relatório de cada um em imagem ou PDF e a turma em PDF ou CSV. As respostas individuais são secretas no jogo; o relatório traz só a participação e os números públicos da família. Nada é enviado: os arquivos são gerados no aparelho de quem conduz.
+
 ### Verificação em navegador
 
 Sirva a raiz do repositório com `python3 -m http.server 8765 --bind 127.0.0.1` e,

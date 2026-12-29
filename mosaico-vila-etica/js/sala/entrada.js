@@ -1,5 +1,9 @@
 /* Os três acessos compartilham o mesmo código; os destinos de aluno e telão não se confundem. */
 export const JOGO = "mosaico-vila-etica";
+/* Grade única de figurinhas das salas (40, sem repetir até 40 pessoas). */
+export const EMOJIS = ['🦊', '🐨', '🦉', '🐙', '🦁', '🐼', '🐝', '🐯', '🐱', '🐰', '🐻', '🐧', '🦋', '🐢', '🐬', '🦈', '🦅', '🐘', '🦒', '🐵', '🦄', '🐞', '🦜', '🐳', '🔬', '🧬', '🦴', '💪', '⚡', '🧠', '🫀', '🫁', '🧪', '🚀', '🌟', '🔥', '🏆', '⚽', '🏀', '🍀'];
+/* Como quem conduz usa a sala: só celular, só telão ou celular + telão. */
+export const CONDUCOES = ["ambos", "celular", "telao"];
 export const normalizar = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
 export const codigoValido = (c) => /^[A-Z0-9]{5}$/.test(c);
 export const linkAluno = (raiz, codigo) => link(raiz, "aluno", codigo);

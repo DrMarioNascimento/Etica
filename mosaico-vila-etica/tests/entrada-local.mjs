@@ -15,6 +15,8 @@ function listen(p){p.on('pageerror',e=>errs.push(e.message));p.on('dialog', d=>d
 const page=async(u)=>{const p=listen(await ctx.newPage());await p.goto(base+u);return p;};
 const seen=async(p,t)=>p.getByText(t,{exact:false}).first().waitFor({state:'visible',timeout:12000});
 const b=async(p,name)=>p.getByRole('button',{name,exact:true}).click();
+// entrada nova (29/12/2026): nome + figurinha livre
+const entra=async(p,nome)=>{await p.locator('#nome').fill(nome);await p.locator('#figs [data-fig]:not([disabled])').first().click();await b(p,'Entrar');};
 const home=await page('');
 await b(home,'Entrar'); await seen(home,'Digite o código de 5');
 assert.equal(await home.getByRole('link',{name:'Entrar como Professor'}).count(),1);
@@ -28,7 +30,13 @@ console.log('ok abertura 320/390/430/1280, validação no campo, rota discreta c
 const prof=await page('professor/');
 await prof.getByRole('button',{name:/Entrar com Google/}).click(); await seen(prof,'Preparar sala');
 assert.equal(await prof.evaluate(()=>Object.keys(localStorage).filter(k=>/^SF:salas\/[A-Z0-9]{5}$/.test(k)).length),0);
+assert.equal(await prof.locator('input[name=conduz]:checked').inputValue(),'ambos');assert.equal(await prof.locator('input[name=conduz]').count(),3);
 await b(prof,'Criar sala');await prof.locator('.pro-qr svg').waitFor();
+// celular + telão: a sala nasce em preparo e ninguém entra antes de Liberar entrada
+{const cod0=await prof.locator('.pro-cod').innerText();const cedo=await page('aluno/?sala='+cod0);await seen(cedo,'Sala em preparo');await entra(cedo,'Cedo demais');await seen(cedo,'Aguarde o professor liberar a entrada');await cedo.close();
+await b(prof,'Liberar entrada');await seen(prof,'Entrada liberada');assert.equal(await prof.getByRole('button',{name:'Liberar entrada'}).isVisible(),false);
+await b(prof,'Turma · relatórios');await seen(prof,'Turma ao vivo');await prof.locator('#tav [data-t=volta]').click();}
+console.log('ok três formas de conduzir, sala em preparo, Liberar entrada e Turma · relatórios');
 const code=await prof.locator('.pro-cod').innerText();assert.match(code,/^[A-Z0-9]{5}$/);
 await b(prof,'Copiar link de entrada');await seen(prof,'Link copiado');const invite=await prof.evaluate(()=>navigator.clipboard.readText());assert.equal(invite,base+'aluno/index.html?sala='+code);
 const tv=await page('telao/');await tv.setViewportSize({width:1920,height:1080});
@@ -39,19 +47,19 @@ await tv.waitForFunction(()=>{const t=document.querySelector('#telao');return (d
 console.log('ok criação explícita após autorização, QR idêntico no painel e no telão, inclusive em tela cheia, copiar e telão manual');
 await home.locator('#cod').fill(code.toLowerCase());await home.locator('#cod').press('Enter');
 await home.waitForURL('**/aluno/index.html?sala='+code);assert.equal(await home.locator('#cod').inputValue(),code);
-await home.locator('#nome').fill('Teste Um');await b(home,'Entrar');await seen(home,'Você entrou. Aguarde o início');
-const direct=listen(await ctx.newPage());await direct.goto(invite);assert.equal(await direct.locator('#cod').inputValue(),code);await direct.locator('#nome').fill('Teste Dois');await b(direct,'Entrar');await seen(direct,'Você entrou. Aguarde o início');
+await entra(home,'Teste Um');await seen(home,'Você entrou. Aguarde o início');
+const direct=listen(await ctx.newPage());await direct.goto(invite);assert.equal(await direct.locator('#cod').inputValue(),code);await entra(direct,'Teste Dois');await seen(direct,'Você entrou. Aguarde o início');
 await seen(prof,'2 participantes');assert.equal(await tv.getByText('Teste Dois').count(),0);
 const original=await home.evaluate(()=>window.__aluno.id);
 await b(prof,'Fechar novas entradas');
-const newp=await page('aluno/?sala='+code);await newp.locator('#nome').fill('Ainda não entrou');await b(newp,'Entrar');await seen(newp,'Novas entradas estão fechadas');
+const newp=await page('aluno/?sala='+code);await entra(newp,'Ainda não entrou');await seen(newp,'Novas entradas estão fechadas');
 await home.reload();await seen(home,'Você entrou. Aguarde o início');assert.equal(await home.evaluate(()=>window.__aluno.id),original);
 await home.evaluate(k=>sessionStorage.removeItem('vilaetica-aluno-'+k),code);
-await home.reload();await home.locator('#nome').fill('Teste Um');await b(home,'Entrar');try { await seen(home,'Você entrou. Aguarde o início'); } catch (e) { console.log(await home.locator('body').innerText(), await prof.evaluate(()=>window.__sala.st.ordem),errs, await prof.evaluate(()=>Object.entries(localStorage).filter(([k])=>k.startsWith('SF:')).map(([k,v])=>[k,v.slice(0,90)]))); throw e; }
+await home.reload();await entra(home,'Teste Um');try { await seen(home,'Você entrou. Aguarde o início'); } catch (e) { console.log(await home.locator('body').innerText(), await prof.evaluate(()=>window.__sala.st.ordem),errs, await prof.evaluate(()=>Object.entries(localStorage).filter(([k])=>k.startsWith('SF:')).map(([k,v])=>[k,v.slice(0,90)]))); throw e; }
 assert.equal(await home.evaluate(()=>window.__aluno.id),original);
 await b(prof,'Reabrir entradas');
 await prof.getByRole('button',{name:'Ações para Teste Um'}).click();await b(prof,'Expulsar da sala');await seen(home,'Você saiu desta sala');
-await b(home,'Entrar de novo');await home.locator('#nome').fill('Teste Um');await b(home,'Entrar');try { await seen(home,'Você entrou. Aguarde o início'); } catch (e) { console.log(await home.locator('body').innerText(), await prof.evaluate(()=>window.__sala.st.ordem),errs, await prof.evaluate(()=>Object.entries(localStorage).filter(([k])=>k.startsWith('SF:')).map(([k,v])=>[k,v.slice(0,90)]))); throw e; }
+await b(home,'Entrar de novo');await entra(home,'Teste Um');try { await seen(home,'Você entrou. Aguarde o início'); } catch (e) { console.log(await home.locator('body').innerText(), await prof.evaluate(()=>window.__sala.st.ordem),errs, await prof.evaluate(()=>Object.entries(localStorage).filter(([k])=>k.startsWith('SF:')).map(([k,v])=>[k,v.slice(0,90)]))); throw e; }
 assert.notEqual(await home.evaluate(()=>window.__aluno.id),original);await seen(prof,'2 participantes');
 console.log('ok manual e QR direto, confirmação, fechamento, reentrada inclusive sem sessão anterior, expulsão e retorno com ID novo');
 await b(prof,'Formar as famílias');

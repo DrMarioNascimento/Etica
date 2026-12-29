@@ -78,7 +78,7 @@ function linhaPessoa(st, id, chefe) {
   const p = st.alunos[id], [t, tom] = statusDe(st, id), sem = semSinal(id);
   const sorteada = st.fase === "alvara" && st.alvara?.pessoa === id;
   return `<div class="pp-lin"><i class="pp-bol ${sem ? "off" : "on"}" title="${sem ? "Sem sinal" : "Com sinal"}"></i>
-    <div class="pp-txt"><b>${esc(p.nome)}${chefe ? ` <span class="pp-tag">chefia</span>` : ""}${sorteada ? ` <span class="pp-tag">sorteada</span>` : ""}</b>
+    <div class="pp-txt"><b>${p.emoji ? `<span aria-hidden="true">${esc(p.emoji)} </span>` : ""}${esc(p.nome)}${chefe ? ` <span class="pp-tag">chefia</span>` : ""}${sorteada ? ` <span class="pp-tag">sorteada</span>` : ""}</b>
       <span class="pp-st ${tom}">${sem ? `<b class="pp-off">Sem sinal há ${tempoSem(sem)} · </b>` : ""}${esc(t)}</span></div>
     <button class="btn sm sec pp-menu" data-a="menu" data-id="${id}" aria-label="Ações para ${esc(p.nome)}" title="Ações">⋮</button></div>`;
 }
@@ -146,7 +146,7 @@ function corpoProfessor(st) {
   } else {
     extra = painelFamilias(st);
     const podeTrocar = st.ano < 4 || (st.ano === 4 && st.fase === "abertura");
-    if (st.fase !== "fechamento") extra = relogioAula(st) + cartasDaPartida(st) + `<div class="card" style="padding:10px 12px"><div class="row"><b class="grow">Carta do ano 4</b><button class="btn sm ${st.semTroco ? "sec" : "ok"}" data-a="troco" ${podeTrocar ? "" : "disabled"}>${st.semTroco ? "Desligada" : "Ligada"}</button></div><p class="faint" style="font-size:12px;margin:4px 0 0">Honestidade (como o dado da sorte) ou confiança. Ligada por padrão; desligue se a aula atrasar (economiza cerca de 1 min).</p></div>
+    if (st.fase !== "fechamento") extra = relogioAula(st) + (st.conduz === "telao" ? `<details class="pp-reserva"><summary>Cartas desta partida (só para você: abra com o painel fora da projeção)</summary>${cartasDaPartida(st)}</details>` : cartasDaPartida(st)) + `<div class="card" style="padding:10px 12px"><div class="row"><b class="grow">Carta do ano 4</b><button class="btn sm ${st.semTroco ? "sec" : "ok"}" data-a="troco" ${podeTrocar ? "" : "disabled"}>${st.semTroco ? "Desligada" : "Ligada"}</button></div><p class="faint" style="font-size:12px;margin:4px 0 0">Honestidade (como o dado da sorte) ou confiança. Ligada por padrão; desligue se a aula atrasar (economiza cerca de 1 min).</p></div>
       <div class="card" style="padding:10px 12px"><div class="row"><b class="grow">Conversas curtas</b><button class="btn sm ${st.curto ? "ok" : "sec"}" data-a="curto">${st.curto ? "Ligadas" : "Desligadas"}</button></div><p class="faint" style="font-size:12px;margin:4px 0 0">Se ainda faltar tempo: conversa antes do voto em 60 s e conversa da família em 30 s nos anos 4 e 5 (economiza cerca de 1 min).</p></div>` + extra;
   }
   const anos = st.ano ? `Ano ${st.ano} de 5 · regra ${REGRAS_TXT[st.regra].nome}` : "Antes do ano 1";
@@ -189,4 +189,24 @@ export function acaoProfessor(a, el, dispatch) {
     }
     default: return false;
   }
+}
+
+// Turma ao vivo (29/12/2026): um cartão por pessoa, no formato do Laboratório do Pesquisador.
+// As respostas de cada pessoa são secretas no jogo (o telão só mostra totais): por isso o relatório individual
+// leva só a participação (família, papel, etapa, situação e sinal) e os números que já são públicos da família.
+export function itensTurma(st) {
+  return st.ordem.filter((id) => st.alunos[id] && !st.alunos[id].auto).map((id) => {
+    const p = st.alunos[id], f = p.fam ? st.fams[p.fam] : null, [t, tom] = statusDe(st, id), sem = semSinal(id);
+    const chefe = !!f && (humanosDe(st, f) === 1 || (st.vizinhos && f.chefe === id));
+    const linhas = [
+      ["Família", f ? f.nome : "Ainda sem família"],
+      ["Papel na família", f ? (chefe ? "Chefia da família" : "Membro da família") : "Aguardando a formação"],
+      ["Etapa da aula", `${nomeFase(st)}${st.ano ? ` · ano ${st.ano} de 5` : ""}`],
+      ["Situação nesta etapa", t.replace(/ ✓$/, "")],
+      ["Sinal do celular", sem ? `Sem sinal há ${tempoSem(sem)}` : "Com sinal"]
+    ];
+    if (f) linhas.push(["Pontos da família", n0(f.caixa)], ["Lotes da família", String(f.lotes)]);
+    return { nome: p.nome, avatar: p.emoji || "🙂", situacao: st.encerrada ? "Aula encerrada" : sem ? "Sem sinal" : tom === "falta" ? "Falta responder" : tom === "ok" ? "Em dia" : "Na sala",
+      resumo: f ? `${f.nome} · ${n0(f.caixa)} pontos` : "Aguardando a família", linhas };
+  });
 }
