@@ -41,6 +41,15 @@ async function bancoReal() {
   const ehGoogle = (u) => !!(u && !u.isAnonymous && u.providerData.some((p) => p.providerId === 'google.com'));
   return {
     real: true,
+    async transacao(fn) {
+      return fs.runTransaction(db, (t) => fn({
+        async ler(c) { return (await t.get(ref(c))).data() ?? null },
+        gravar(c, v) { t.set(ref(c), v) },
+        atualizar(c, v) { t.update(ref(c), v) },
+        apagar(c) { t.delete(ref(c)) },
+      }))
+    },
+
     async identificar() {
       await auth.authStateReady();
       if (!auth.currentUser) await au.signInAnonymously(auth);
@@ -61,7 +70,12 @@ async function bancoReal() {
     },
     async ler(caminho) { const s = await fs.getDoc(ref(caminho)); return s.exists() ? s.data() : null; },
     async gravar(caminho, dados) { await fs.setDoc(ref(caminho), dados); },
-    async criar(caminho, dados) { await fs.setDoc(ref(caminho), dados); },
+    async criar(caminho, dados) {
+      await fs.runTransaction(db, async (t) => {
+        if ((await t.get(ref(caminho))).exists()) throw new Error('Código ocupado. Tente de novo.');
+        t.set(ref(caminho), dados);
+      });
+    },
     async atualizar(caminho, dados) { await fs.updateDoc(ref(caminho), dados); },
     async apagar(caminho) { await fs.deleteDoc(ref(caminho)); },
     async adicionar(colecao, dados) { const r = await fs.addDoc(fs.collection(db, ...colecao.split('/')), dados); return r.id; },
@@ -83,6 +97,21 @@ function bancoFalso() {
   setInterval(() => ouvintes.forEach((f) => f()), 120);
   return {
     real: false,
+    async transacao(fn) {
+      const executar = async () => {
+        const alteracoes = new Map()
+        const resposta = await fn({
+          async ler(c) { return ler(c) },
+          gravar(c, v) { alteracoes.set(c, v) },
+          atualizar(c, v) { alteracoes.set(c, { ...ler(c), ...v }) },
+          apagar(c) { alteracoes.set(c, null) },
+        })
+        alteracoes.forEach((v, c) => v ? gravarLocal(c, v) : localStorage.removeItem(P + c))
+        return resposta
+      }
+      return globalThis.navigator?.locks ? navigator.locks.request(P + 'transacao', executar) : executar()
+    },
+
     async identificar() { return quem; },
     async entrarGoogleNoToque() { sessionStorage.setItem('SF_PROF', '1'); return { uid: quem, email: 'prof@teste', nome: 'Professor de teste' }; },
     async usuario() { return sessionStorage.getItem('SF_PROF') ? { uid: quem, email: 'prof@teste', nome: 'Professor de teste' } : null; },
@@ -110,7 +139,7 @@ export async function conectar() {
 }
 
 // ---------------------------------------------------------------- professor (anfitrião)
-const PUB_MIN_MS = 250;
+
 const ACOES_DO_ALUNO = new Set(['achei', 'alvara', 'controle', 'lance', 'lazer', 'mente', 'palpite', 'palpitePct', 'pequena', 'prever', 'propor', 'quem', 'voto', 'final']);
 
 export async function abrirSala(jogo, aoEntrar, aoAcao) {
@@ -131,67 +160,253 @@ export async function retomarSala(codigo, aoEntrar, aoAcao) {
   return ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao);
 }
 
-function ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao) {
-  let guardado = []; try { guardado = JSON.parse(localStorage.getItem('SALA-MAPA-' + codigo) || '[]'); } catch {}
-  const mapa = new Map(guardado);   // uid do aluno → id no jogo (guardado no aparelho, para o professor poder recarregar a página)
-  const processados = new Set();
-  let ultimo = '', ultimoEm = 0, timer = 0, pendente = null;
-  const salvarMapa = () => { try { localStorage.setItem('SALA-MAPA-' + codigo, JSON.stringify([...mapa])); } catch {} };
-  const desligar = [];
-  // R43: sinal de presença de cada celular (o aluno grava presenca/<uid> a cada ~20 s; aqui só se lê o documento de cada um)
-  const sinais = new Map(), observados = new Set();   // id do jogo → instante do último sinal
-  const observar = (uid, idJogo) => {
-    sinais.set(idJogo, Date.now());
-    if (observados.has(uid)) return; observados.add(uid);   // ao entrar (ou ao recarregar a página do professor), conta como sinal de agora
-    desligar.push(b.ouvir(`salas/${codigo}/presenca/${uid}`, (d) => {
-      const em = d && d.em, ms = typeof em === 'number' ? em : em && em.toMillis ? em.toMillis() : 0;
-      const id = mapa.get(uid);
-      if (id && ms > (sinais.get(id) || 0)) sinais.set(id, ms);
-    }, () => {}));
-  };
-  for (const [u, i] of mapa) observar(u, i);
-  const responder = (pedido, resp, uidAluno) => b.gravar(`salas/${codigo}/respostas/${pedido}`, { uid: uidAluno, ok: !!resp.ok, erro: resp.erro || '', j: JSON.stringify(resp.dados || {}) }).catch(() => {});
-  desligar.push(b.ouvirNovos(`salas/${codigo}/pedidos`, async (id, p) => {
-    if (processados.has(id)) return; processados.add(id);
-    try {
-      const j = JSON.parse(p.j || '{}');
-      if (p.tipo === 'entrar') {
-        const r = aoEntrar(String(j.nome || '').trim().slice(0, 24), p.uid, !!j.reassumir, mapa.get(p.uid));
-        if (!r || !r.ok) { await responder(id, { ok: false, erro: (r && r.erro) || 'A entrada não está liberada.', dados: { cod: r && r.cod } }, p.uid); return; }
-        const idJogo = r.id;
-        if (mapa.get(p.uid) !== idJogo) {
-          for (const [u, i] of [...mapa]) if (i === idJogo && u !== p.uid) mapa.delete(u);   // quem volta de outro aparelho assume o lugar
-          mapa.set(p.uid, idJogo);
-          salvarMapa();
+// Um só painel publica. A sessão é adquirida antes da restauração e testada
+// novamente na mesma transação que salva, responde e retira os pedidos.
+async function conduzir(b, codigo, uid, jogo, migracao, aplicar, sinal) {
+  const base = 'salas/' + codigo
+  const chave = base + '/kv/conducao'
+  const sessao = crypto.randomUUID()
+  let mapa = new Map()
+  let feitos = new Set()
+  let revisao = 0
+  let desligado = false
+  let alterado = false
+  let atraso = 100
+  let timer
+  let tarefa = null
+  let capturar
+  let aviso
+  const desligar = []
+  const fila = new Map()
+  const inscritos = new Set()
+  let confirmado = new Map()
+  let pendente = null
+  const parar = () => {
+    desligado = true
+    clearTimeout(timer)
+    desligar.splice(0).forEach((f) => f())
+  }
+  const perder = () => {
+    if (desligado) return
+    parar()
+    aviso('Outro painel assumiu a sala. Recarregue para retomar o comando.', true)
+  }
+  const exigir = (controle) => {
+    if (desligado || controle?.sessao !== sessao) {
+      perder()
+      throw new Error('A sessão de condução mudou.')
+    }
+  }
+  const observar = (u, id) => {
+    sinal(id)
+    if (inscritos.has(u)) return
+    inscritos.add(u)
+    desligar.push(b.ouvir(base + '/presenca/' + u, (v) => {
+      const atual = mapa.get(u)
+      if (v && atual) sinal(atual)
+    }))
+  }
+
+  // Rodar o motor fora do callback do Firestore. A biblioteca pode repetir
+  // uma transação. Toda repetição usa exatamente a mesma foto e os mesmos IDs.
+  async function preparar() {
+    const grupo = [...fila.entries()]
+      .sort(([a,x], [b,y]) => (x.em?.toMillis?.() ?? Number(x.em)) - (y.em?.toMillis?.() ?? Number(y.em)) || a.localeCompare(b))
+      .slice(0, 30)
+    if (grupo.length) {
+      const atuais = await b.transacao(async (t) => {
+        exigir(await t.ler(chave))
+        return Promise.all(grupo.map(([id]) => t.ler(base + '/pedidos/' + id)))
+      })
+      if (desligado) return
+      grupo.forEach(([id], i) => {
+        const pedido = atuais[i]
+        if (!pedido) fila.delete(id)
+        else fila.set(id, pedido)
+      })
+    }
+    const ids = []
+    const registros = new Map()
+    for (const [id] of grupo) {
+      const p = fila.get(id)
+      if (!p) continue
+      ids.push(id)
+      if (feitos.has(id)) continue
+      let resp = { ok: false, erro: 'Pedido inválido.' }
+      try {
+        const j = JSON.parse(p.j)
+        if (p.tipo === 'entrar') {
+          const r = aplicar.entrada(p, j, mapa.get(p.uid))
+          if (r.ok && r.id) {
+            for (const [u, i] of mapa) if (i === r.id && u !== p.uid) mapa.delete(u)
+            mapa.set(p.uid, r.id)
+            observar(p.uid, r.id)
+            resp = { ok: true, j: JSON.stringify({ id: r.id }) }
+          } else {
+            resp = { ok: false, erro: r.erro || 'Entrada recusada.', j: JSON.stringify({ cod: r.cod }) }
+          }
+        } else if (p.tipo === 'aluno') {
+          const pessoa = mapa.get(p.uid)
+          if (j.relogio) resp = { ok: true }
+          else if (pessoa && j.a && typeof j.a === 'object') {
+            if (j.a.ping) { sinal(pessoa); resp = { ok: true } }
+            else resp = { ok: aplicar.acao(j, pessoa) }
+          }
         }
-        observar(p.uid, idJogo);
-        await responder(id, { ok: true, dados: { id: idJogo } }, p.uid);
-      } else if (p.tipo === 'aluno') {
-        const idJogo = mapa.get(p.uid);
-        const a = j.a;
-        if (idJogo && a && typeof a === 'object' && ACOES_DO_ALUNO.has(a.t)) { a.id = idJogo; aoAcao(a, idJogo); }
+      } catch (e) { console.warn('Pedido inválido.', e) }
+      registros.set(base + '/respostas/' + id, { ...resp, uid: p.uid, em: b.agora() })
+    }
+    alterado = false
+    const foto = capturar()
+    const nova = new Map()
+    const guardar = (alvo, valor) => {
+      const j = JSON.stringify(valor)
+      nova.set(alvo, j)
+      if (confirmado.get(alvo) !== j) registros.set(base + '/' + alvo, { j, em: b.agora(), revisao: revisao + 1 })
+    }
+    guardar('kv/memoria', { privado: foto.privado, mapa: [...mapa], numeros: Object.keys(foto.barcos || {}) })
+    guardar('pub/estado', foto.publico)
+    for (const [n, barco] of Object.entries(foto.barcos || {})) {
+      guardar('kv/barco' + n, barco)
+      guardar('pub/barco' + n, foto.visoes [n])
+    }
+    const info = JSON.stringify({ jogo, liberada: foto.liberada })
+    nova.set('info', info)
+    if (!ids.length && !registros.size && confirmado.get('info') === info) return
+    const recentes = [...feitos, ...ids].slice(-2048)
+    const lote = crypto.randomUUID()
+    const anterior = revisao
+    pendente = {
+      async confirmar() {
+        await b.transacao(async (t) => {
+          const controle = await t.ler(chave)
+          exigir(controle)
+          if (controle?.lote === lote) return
+          if (controle?.revisao !== anterior) { perder(); throw new Error('Revisão alterada.') }
+          const pedidos = await Promise.all(ids.map((id) => t.ler(base + '/pedidos/' + id)))
+          if (pedidos.some((p, i) => !p || p.uid !== fila.get(ids[i])?.uid || p.j !== fila.get(ids[i])?.j)) {
+            perder()
+            throw new Error('A fila mudou. Retome a sala.')
+          }
+          t.gravar(chave, { sessao, lote, revisao: anterior + 1, feitos: recentes })
+          if (confirmado.get('info') !== info) t.atualizar(base, { info })
+          registros.forEach((d, k) => t.gravar(k, d))
+          ids.forEach((id) => t.apagar(base + '/pedidos/' + id))
+        })
+        revisao = anterior + 1
+        confirmado = nova
+        feitos = new Set(recentes)
+        ids.forEach((id) => fila.delete(id))
+        pendente = null
+      },
+    }
+  }
+
+  function agendar() {
+    if (timer || desligado || tarefa) return
+    timer = setTimeout(() => { timer = undefined; void salvar().catch(() => {}) }, atraso)
+  }
+  function salvar() {
+    if (desligado) return Promise.reject(new Error('Painel inativo.'))
+    if (tarefa) return tarefa
+    clearTimeout(timer)
+    timer = undefined
+    tarefa = (async () => {
+      while (!desligado && (pendente || fila.size || alterado)) {
+        if (!pendente) await preparar()
+        if (pendente && !desligado) await pendente.confirmar()
       }
-    } catch { /* pedido malformado: ignora */ }
-    b.apagar(`salas/${codigo}/pedidos/${id}`).catch(() => {});
-  }));
-  const gravar = () => { timer = 0; if (pendente == null) return; const j = pendente; pendente = null; ultimo = j; ultimoEm = Date.now(); b.gravar(`salas/${codigo}/pub/estado`, { j, em: b.agora() }).catch(() => {}); };
+      atraso = 100
+      if (!desligado) aviso('', false)
+    })().catch((e) => {
+      if (!desligado) {
+        atraso = Math.min(10000, Math.max(1000, atraso * 2))
+        aviso('Ainda há dados sem confirmação. Mantenha o painel aberto. Nova tentativa automática.', false)
+      }
+      throw e
+    }).finally(() => {
+      tarefa = null
+      if (!desligado && (pendente || fila.size || alterado)) agendar()
+    })
+    return tarefa
+  }
+  function publicar() { alterado = true; agendar() }
+
+  async function iniciar(foto, restaurar, status) {
+    aviso = status
+    capturar = foto
+    const inicio = Date.now()
+    const salvo = await b.transacao(async (t) => {
+      const sala = await t.ler(base)
+      if (!sala || sala.dono !== uid || sala.jogo !== jogo) throw new Error('Sala indisponível.')
+      const controle = await t.ler(chave)
+      const mem = await t.ler(base + '/kv/memoria')
+      const dados = mem ? JSON.parse(mem.j) : null
+      const barcos = {}
+      await Promise.all((dados?.numeros || []).map(async (n) => {
+        const x = await t.ler(base + '/kv/barco' + n)
+        if (!x) throw new Error('Partida incompleta. Verifique a sala.')
+        barcos[n] = JSON.parse(x.j)
+      }))
+      t.gravar(chave, { sessao, revisao: controle?.revisao || 0, feitos: controle?.feitos || [], em: b.agora() })
+      return { dados, barcos, controle }
+    })
+    const atual = await b.transacao((t) => t.ler(chave))
+    exigir(atual)
+    const hora = atual?.em?.toMillis?.() ?? atual?.em
+    if (hora && Date.now() - inicio < 4000) aplicar.hora?.(hora - (inicio + Date.now()) / 2)
+    revisao = salvo.controle?.revisao || 0
+    feitos = new Set(salvo.controle?.feitos || [])
+    if (salvo.dados) {
+      mapa = new Map(salvo.dados.mapa)
+      restaurar(salvo.dados.privado, salvo.barcos)
+    } else {
+      try { mapa = new Map(JSON.parse(localStorage.getItem(migracao + codigo) || '[]')) } catch {}
+    }
+    for (const [u, i] of mapa) observar(u, i)
+    desligar.push(b.ouvir(chave, (v) => { if (v && v.sessao !== sessao) perder() }))
+    desligar.push(b.ouvirNovos(base + '/pedidos', (id, p) => {
+      if (!fila.has(id)) fila.set(id, p)
+      agendar()
+    }, perder))
+    publicar()
+  }
+
   return {
-    codigo, uid,
-    publicar(estado) {
-      const j = JSON.stringify(estado);
-      if (j === ultimo || j === pendente) return;
-      pendente = j;
-      const espera = Math.max(0, PUB_MIN_MS - (Date.now() - ultimoEm));
-      if (!timer) timer = setTimeout(gravar, espera);
-    },
-    sinalDe: (id) => (sinais.has(id) ? (Date.now() - sinais.get(id)) / 1000 : Infinity),   // segundos sem sinal
+    codigo, uid, iniciar, publicar, salvar, cancelar: parar,
     removerVinculo(id) {
-      for (const [u, i] of mapa) if (i === id) mapa.delete(u);
-      sinais.delete(id); salvarMapa();
+      for (const [u, i] of mapa) if (i === id) mapa.delete(u)
+      publicar()
     },
-    entradaLiberada(sim) { return b.atualizar('salas/' + codigo, { info: JSON.stringify({ jogo: JOGO, liberada: !!sim }) }); },
-    ouvirTelao(cb) { return b.ouvir(`salas/${codigo}/presenca/telao`, cb); },
-    encerrar() { desligar.forEach((f) => f && f()); clearTimeout(timer); }
+    ouvirTelao(cb) {
+      const off = b.ouvir(base + '/presenca/telao', cb)
+      desligar.push(off)
+      return off
+    },
+    async encerrar() { await salvar(); parar() },
+  }
+}
+
+let desvio = 0;
+export const agoraSala = () => Date.now() + desvio;
+const etapas = new Map();
+export const chaveEtapa = (st) => [st.fase, st.ano, st.pergunta || 0, st.inicioFase || 0].join('/');
+
+async function ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao) {
+  const sinais = new Map();
+  const controle = await conduzir(b, codigo, uid, JOGO, 'SALA-MAPA-', {
+    hora(ms) { desvio = ms; },
+    entrada(p, j, atual) {
+      return aoEntrar(String(j.nome || '').trim().slice(0, 24), p.uid, !!j.reassumir, atual, j.forma, j.emoji);
+    },
+    acao(j, pessoa) {
+      if (!ACOES_DO_ALUNO.has(j.a.t)) return false;
+      return aoAcao({ ...j.a, id: pessoa }, pessoa, j.etapa);
+    },
+  }, (id) => sinais.set(id, Date.now()));
+  return {
+    ...controle,
+    sinalDe(id) { return sinais.has(id) ? (Date.now() - sinais.get(id)) / 1000 : Infinity; },
   };
 }
 
@@ -207,13 +422,32 @@ export async function lerSala(codigo) {
 
 export async function ouvirEstado(codigo, cb, erro) {
   const b = await conectar(); await b.identificar();
-  return b.ouvir(`salas/${codigo}/pub/estado`, (d) => { if (d && d.j) { try { cb(JSON.parse(d.j)); } catch { /* publicação ilegível */ } } }, erro);
+  return b.ouvir(`salas/${codigo}/pub/estado`, (d) => { if (d && d.j) { try {
+    const e = JSON.parse(d.j);
+    etapas.set(codigo, chaveEtapa(e));
+    cb({ ...e, get desvioSala() { return desvio; } });
+  } catch { /* publicação ilegível */ } } }, erro);
 }
 
 export async function marcarPresencaTelao(codigo) {
   const b = await conectar(); await b.identificar();
   const f = () => b.gravar(`salas/${codigo}/presenca/telao`, { em: b.agora() }).catch(() => {});
-  f(); return setInterval(f, 10000);
+  // Um recibo do próprio telão fornece a referência de horário na reconexão.
+  const sincronizar = async () => {
+    const uid = await b.identificar();
+    const inicio = Date.now();
+    const id = await b.adicionar(`salas/${codigo}/pedidos`, { uid, tipo: 'aluno', j: '{"relogio":true}', em: b.agora() });
+    let sair;
+    const fim = setTimeout(() => sair?.(), 5000);
+    sair = b.ouvir(`salas/${codigo}/respostas/${id}`, (d) => {
+      if (!d) return;
+      clearTimeout(fim); sair?.();
+      const ms = d.em?.toMillis?.() ?? d.em;
+      if (ms && Date.now() - inicio < 4000) desvio = ms - (inicio + Date.now()) / 2;
+    });
+  };
+  f(); void sincronizar().catch(() => {});
+  return setInterval(f, 10000);
 }
 
 export async function entrarNaSala(codigo, nome, reassumir) {
@@ -243,8 +477,9 @@ export async function marcarPresencaAluno(codigo) {
 }
 
 export async function enviarAcao(codigo, a) {
+  const etapa = etapas.get(codigo);
   const b = await conectar(); const uid = await b.identificar();
-  await b.adicionar(`salas/${codigo}/pedidos`, { uid, tipo: 'aluno', j: JSON.stringify({ a }), em: b.agora() });
+  await b.adicionar(`salas/${codigo}/pedidos`, { uid, tipo: 'aluno', j: JSON.stringify({ a, etapa }), em: b.agora() });
 }
 
 export { conectar as banco };

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { BASE } from '@/lib/asset'
-import { abrirSala, conectar, retomarSala, type Anfitriao, type Banco } from '@/lib/sala/transporte'
+import { abrirSala, conectar, retomarSala, etapaBarco, type Anfitriao, type Banco } from '@/lib/sala/transporte'
 import {
   entrar,
   expulsar,
@@ -42,7 +42,6 @@ export function Professor() {
   const [aba, setAba] = useState<'sala' | 'resultados'>('sala')
   const partida = useRef<Partida | null>(null)
   const [versao, setVersao] = useState(0)
-  const salvarEm = useRef<ReturnType<typeof setTimeout> | 0>(0)
   const [modoEscolhido, setModoEscolhido] = useState<ModoSala>('ambos')
   const [telaoVisto, setTelaoVisto] = useState(0)
   const [agora, setAgora] = useState(Date.now())
@@ -54,46 +53,45 @@ export function Professor() {
   }, [])
   const telaoOnline = agora - telaoVisto < 30000
 
-  const guardarPartida = useCallback(() => {
-    if (salvarEm.current) return
-    salvarEm.current = setTimeout(() => {
-      salvarEm.current = 0
-      const l = lobbyRef.current
-      if (!l || !partida.current) return
-      try {
-        localStorage.setItem('deriva-partida:' + l.codigo, JSON.stringify(partida.current))
-      } catch {}
-    }, 1000)
+  // A foto é lida pelo transporte antes de cada confirmação, inclusive quando
+  // o React ainda não desenhou a tela. Os barcos são persistidos separadamente.
+  const capturar = useCallback(() => {
+    const l = lobbyRef.current!
+    const barcos: Partida['barcos'] = partida.current?.barcos || {}
+    const visoes = Object.fromEntries(Object.entries(barcos).map(([n, b]) => [n, visaoDe(b)]))
+    const andamento = l.fase === 'jogo' ? Object.entries(barcos).map(([n, b]) => {
+      const x = ler(b, Number(n))
+      return { barco: x.barco, fase: x.fase, ponto: x.ponto, pontos: x.pontos, desfecho: x.desfecho }
+    }) : undefined
+    return { privado: l, publico: andamento ? { ...l, andamento } : l, liberada: !!l.liberada && l.fase !== 'encerrada', barcos, visoes }
   }, [])
 
-  const publicarBarcos = useCallback((so?: number) => {
-    const p = partida.current
-    if (!p || !sala.current) return
-    for (const [n, b] of Object.entries(p.barcos)) if (so == null || Number(n) === so) sala.current.publicarBarco(Number(n), visaoDe(b))
+  const guardarPartida = useCallback(() => {
+    sala.current?.publicar()
   }, [])
 
   /** Uma ação chegou de um celular: o cérebro (este aparelho) confere a permissão, aplica e publica o barco. */
   const aoAcao = useCallback(
-    (acao: Record<string, any>, idJogo: string) => {
+    (acao: Record<string, any>, idJogo: string, etapa?: string) => {
       const l = lobbyRef.current
       const p = partida.current
-      if (!l || !p || l.fase !== 'jogo' || l.pausada) return
+      if (!l || !p || l.fase !== 'jogo' || l.pausada) return false
       const barco = barcoDaPessoa(l, idJogo)
-      if (!barco) return
+      if (!barco || !p.barcos[barco]) return false
+      if (etapa && etapa !== etapaBarco(barco, p.barcos[barco])) return false
       const r = aplicarAcao(p, barco, idJogo, acao)
-      if (!r.ok) return
-      publicarBarcos(barco)
+      if (!r.ok) return false
       guardarPartida()
       setVersao((v) => v + 1)
+      return true
     },
-    [publicarBarcos, guardarPartida],
+    [guardarPartida],
   )
 
   const comecar = () => {
     const l = lobbyRef.current
     if (!l || l.fase !== 'sala' || !podeComecar(l).ok) return
     partida.current = iniciarPartida(l)
-    publicarBarcos()
     guardarPartida()
     mudar((x) => ({ ...x, fase: 'jogo' }))
   }
@@ -107,14 +105,12 @@ export function Professor() {
   const refazerEleicao = (n: number) => {
     if (!partida.current) return
     abrirEleicao(partida.current, n)
-    publicarBarcos(n)
     guardarPartida()
     setVersao((v) => v + 1)
   }
   const repetir = (n: number) => {
     if (!partida.current) return
     repetirVotacao(partida.current, n)
-    publicarBarcos(n)
     guardarPartida()
     setVersao((v) => v + 1)
   }
@@ -126,28 +122,13 @@ export function Professor() {
     if (l.fase === 'jogo' && partida.current) {
       const mudados = sincronizar(partida.current, l)
       if (mudados.length) {
-        mudados.forEach((n) => publicarBarcos(n))
         guardarPartida()
         setVersao((v) => v + 1)
       }
     }
-    try {
-      localStorage.setItem(CH + ':' + l.codigo, JSON.stringify(l))
-    } catch {}
-  }, [publicarBarcos, guardarPartida])
-
-  // publica para o telão e para os celulares sempre que a sala muda
-  useEffect(() => {
-    if (!lobby || !sala.current) return
-    const p = partida.current
-    const andamento = lobby.fase === 'jogo' && p
-      ? Object.entries(p.barcos).map(([n, b]) => {
-          const x = ler(b, Number(n))
-          return { barco: x.barco, fase: x.fase, ponto: x.ponto, pontos: x.pontos, desfecho: x.desfecho }
-        })
-      : undefined
-    sala.current.publicar(andamento ? { ...lobby, andamento } : lobby)
-  }, [lobby, versao])
+    guardarPartida()
+    try { localStorage.setItem(CH + ':' + l.codigo, JSON.stringify(l)) } catch {}
+  }, [guardarPartida])
 
   const aoEntrar = useCallback(
     (nome: string, uid: string, reassumir: boolean, atual?: string, emoji?: string) => {
@@ -161,23 +142,12 @@ export function Professor() {
 
   const aoPing = useCallback((id: string) => { vistos.current[id] = Date.now() }, [])
 
-  const abrir = useCallback(async (retomar: boolean) => {
+  const abrir = useCallback(async (retomar: boolean, codigo?: string) => {
     setErro('')
     setFase('abrindo')
     try {
-      let guardado = retomar ? sessionStorage.getItem(CH) || localStorage.getItem(CH) : null
-      if (guardado) {
-        try {
-          const salvo0 = localStorage.getItem(CH + ':' + guardado)
-          if (salvo0 && JSON.parse(salvo0).fase === 'encerrada') {
-            // sala encerrada não volta: a próxima aula começa numa sala nova
-            for (const k of [CH, CH + ':' + guardado, 'deriva-partida:' + guardado]) {
-              try { localStorage.removeItem(k); sessionStorage.removeItem(k) } catch {}
-            }
-            guardado = null
-          }
-        } catch {}
-      }
+      const guardado = retomar ? codigo || sessionStorage.getItem(CH) || localStorage.getItem(CH) : null
+      partida.current = null
       let s: Anfitriao | null = null
       if (guardado) {
         try {
@@ -206,18 +176,32 @@ export function Professor() {
         lobbyRef.current = { ...novaSala(s.codigo), modo: modoEscolhido, liberada: modoEscolhido !== 'ambos' }
       }
       sala.current = s
+      let remoto = false
+      await s.iniciar(capturar, (l: Lobby, barcos) => {
+        remoto = true
+        lobbyRef.current = l
+        partida.current = Object.keys(barcos).length ? { barcos } : null
+      }, (texto, fim) => {
+        setErro(texto)
+        if (fim) { sala.current = null; setFase('preparar') }
+      })
+      if (guardado && !remoto && (!localStorage.getItem(CH + ':' + guardado) || (lobbyRef.current?.fase === 'jogo' && !partida.current))) {
+        throw new Error('Esta sala antiga ainda depende da cópia no navegador de origem.')
+      }
       s.ouvirTelao((d) => { if (d) setTelaoVisto(Date.now()) })
       try {
         localStorage.setItem(CH, s.codigo)
+        sessionStorage.setItem(CH, s.codigo)
       } catch {}
       aplicar(lobbyRef.current!)
-      publicarBarcos()
       setFase('painel')
     } catch (e) {
+      sala.current?.cancelar()
+      sala.current = null
       setErro((e as Error).message || 'Não consegui abrir a sala.')
       setFase('preparar')
     }
-  }, [aoEntrar, aoAcao, aoPing, aplicar, publicarBarcos, modoEscolhido])
+  }, [aoEntrar, aoAcao, aoPing, aplicar, capturar, modoEscolhido])
 
   const preparar = () => {
     try {
@@ -282,6 +266,10 @@ export function Professor() {
                 </button>
               ))}
             </div>
+            <Button variant="outline" onClick={() => {
+              const c = (window.prompt('Código da sua sala') || '').trim().toUpperCase()
+              if (/^[A-Z0-9]{5}$/.test(c)) void abrir(true, c)
+            }}>Retomar por código</Button>
             {guardada && <Button className="h-12" onClick={() => void abrir(true)}>Retomar a sala {guardada}</Button>}
             <Button className="h-12" variant={guardada ? 'outline' : 'default'} onClick={() => void abrir(false)}>{guardada ? 'Criar nova sala' : 'Criar sala'}</Button>
           </>}
@@ -305,6 +293,7 @@ export function Professor() {
   const painel = (
     <Pagina>
       <Topo rotulo="Modo tripulação · professor" titulo={`Sala ${lobby.codigo}`} />
+      {erro && <p role="alert">{erro}</p>}
       <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl border bg-black/20 p-1">
         {(['sala', 'resultados'] as const).map((a) => (
           <button
@@ -359,7 +348,6 @@ export function Professor() {
                 checked={lobby.liberada}
                 onChange={(e) => {
                   mudar((l) => ({ ...l, liberada: e.target.checked }))
-                  sala.current?.entradaLiberada(e.target.checked)
                 }}
                 className="h-6 w-6"
               />
@@ -485,9 +473,10 @@ export function Professor() {
             {lobby.fase === 'encerrada' ? (
               <Button
                 className="h-11"
-                onClick={() => {
+                onClick={async () => {
                   const cod = lobby.codigo
-                  try { sala.current?.encerrar() } catch {}
+                  try { await sala.current?.encerrar() } catch { return }
+                  sala.current = null
                   for (const k of [CH, CH + ':' + cod, 'deriva-partida:' + cod]) {
                     try { localStorage.removeItem(k); sessionStorage.removeItem(k) } catch {}
                   }
@@ -499,7 +488,7 @@ export function Professor() {
                 Abrir nova sala
               </Button>
             ) : (
-              <Button variant="outline" className="h-11" onClick={() => { try { sala.current?.encerrar() } catch {} ; sala.current = null; setLobby(null); preparar() }}>
+              <Button variant="outline" className="h-11" onClick={async () => { try { await sala.current?.encerrar() } catch { return } sala.current = null; setLobby(null); preparar() }}>
                 Sair sem encerrar
               </Button>
             )}

@@ -16,6 +16,8 @@ const fams = (st) => Object.values(st.fams);
 // Relógio da fase: o telão se redesenha a cada envio, então as animações partem do tempo já decorrido (atraso negativo).
 let chaveFase = "", inicioFase = 0;
 export function decorrido(st) {
+  // A sala é dona da origem temporal. Uma nova tela entra no ponto atual.
+  if (st.inicioFase) return Math.max(0, Date.now() + (st.desvioSala || 0) - st.inicioFase) / 1000;
   const k = `${st.fase}:${st.ano}:${st.pergunta || 0}`;
   if (k !== chaveFase) { chaveFase = k; inicioFase = Date.now(); }
   return (Date.now() - inicioFase) / 1000;

@@ -29,6 +29,8 @@ export interface BarcoJogo {
   nomes?: Record<string, string>
   /** Contador que muda a cada ação aceita; o celular usa para saber que há novidade. */
   versao: number
+  /** Só muda quando uma votação reinicia, nunca a cada voto recebido. */
+  rodadaVoto?: number
 }
 
 export interface Partida {
@@ -44,9 +46,11 @@ export interface VisaoBarco {
   fora: string[]
   nomes?: Record<string, string>
   versao: number
+  /** Só muda quando uma votação reinicia, nunca a cada voto recebido. */
+  rodadaVoto?: number
 }
 
-export const visaoDe = (b: BarcoJogo): VisaoBarco => ({ estado: b.estado, quem: b.quem, eleicao: b.eleicao, achou: b.achou ?? {}, fora: b.fora ?? [], nomes: b.nomes, versao: b.versao })
+export const visaoDe = (b: BarcoJogo): VisaoBarco => ({ estado: b.estado, quem: b.quem, eleicao: b.eleicao, achou: b.achou ?? {}, fora: b.fora ?? [], nomes: b.nomes, versao: b.versao, rodadaVoto: b.rodadaVoto })
 
 /** Monta um jogo por barco: mesma rota e mesmo clima para todos (semente da sala), pessoas ligadas aos personagens em ordem. */
 export function iniciarPartida(l: Lobby): Partida {
@@ -152,6 +156,7 @@ export function abrirEleicao(p: Partida, barco: number): Resultado {
   if (b.estado.phase === 'ending') return { ok: false, motivo: 'A partida já terminou.' }
   const candidatos = presentes(b).map((id) => b.quem[id])
   if (!candidatos.length) return { ok: false, motivo: 'Ninguém presente neste barco.' }
+  b.rodadaVoto = (b.rodadaVoto || 0) + 1
   b.eleicao = { candidatos, votos: {}, resultado: null }
   b.versao++
   return { ok: true }
@@ -164,12 +169,14 @@ export function repetirVotacao(p: Partida, barco: number): Resultado {
   const b = p.barcos[barco]
   if (!b) return { ok: false, motivo: 'Barco não encontrado.' }
   if (eleicaoAberta(b)) {
+    b.rodadaVoto = (b.rodadaVoto || 0) + 1
     b.eleicao!.votos = {}
     b.versao++
     return { ok: true }
   }
   const op = b.estado.opportunity
   if (op?.step === 'vote' && op.vote && !op.vote.winner) {
+    b.rodadaVoto = (b.rodadaVoto || 0) + 1
     b.estado = reducer(b.estado, { type: 'REVOTE' })
     b.versao++
     return { ok: true }
