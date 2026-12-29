@@ -99,7 +99,7 @@ export function IntroScreen() {
         <div className="relative mx-auto flex w-full max-w-md flex-col gap-5 px-5 pt-[clamp(15rem,38svh,19.5rem)] pb-8">
           <p className="text-foreground/90 text-base leading-relaxed text-pretty">
             Nesta atividade você comanda a tripulação do DERIVA. O último barco se partiu na costa e cinco pessoas chegam à
-            a Ilha do Recomeço, com suprimentos limitados. Repare o barco, reúna
+            Ilha do Recomeço, com suprimentos limitados. Repare o barco, reúna
             provisões, escolha quando zarpar e atravesse um mar que muda.
           </p>
           <div className="flex flex-wrap gap-2">
