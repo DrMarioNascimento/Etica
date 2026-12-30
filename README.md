@@ -27,6 +27,7 @@ Documentação: [Limiar Ético](limiar-etica/README.md) · [DERIVA Ética](deriv
 | [Dilema do Bonde](https://etica.drmarionascimento.com.br/dilema-bonde/) | Simulação para computador e discussão por cinco perspectivas éticas | Público, sem cadastro |
 | [Bonde para celular](https://etica.drmarionascimento.com.br/dilema-bonde-mobile/) | Versão adaptada à tela do smartphone | Público, sem cadastro |
 | [Dilema do Bonde — Maquete 3D e RA](https://etica.drmarionascimento.com.br/dilema-bonde-3d/) · [Entrada RA](https://etica.drmarionascimento.com.br/dilema-bonde-3d/ar/) | Maquete interativa e experiência em realidade aumentada, conforme o dispositivo | Público; a RA depende da compatibilidade do aparelho e navegador |
+| [Repasse ético · modelo matemático de propagação](https://drmarionascimento.github.io/Repasse-etico/) | Simulador de como uma mensagem se espalha numa grade de pessoas, com cálculo baseado em artigos científicos; fica em repositório próprio | Público, sem cadastro |
 | [Abrir Casos Éticos 1](https://etica.drmarionascimento.com.br/casos-eticos/) | 60 casos, perspectivas, investigação, consequências e caderno de jornada | Público, sem cadastro |
 | [Abrir Casos Éticos 2](https://etica.drmarionascimento.com.br/historias-eticas/) | 13 histórias, 80 capítulos e 152 decisões | Público, sem cadastro |
 | [Abrir Casos Éticos 3](https://etica.drmarionascimento.com.br/percursos-eticos/) | Percursos modulares; 12 histórias e seis temas | Revisão do professor, com Google autorizado |
