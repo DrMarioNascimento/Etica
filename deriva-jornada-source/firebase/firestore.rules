@@ -1,5 +1,5 @@
 rules_version = '2';
-// DERIVA, modo tripulação (coleção exclusiva da Ética no Firebase compartilhado) — regras do Firestore, no mesmo desenho das salas do Comitê e dos Mosaicos Vila.
+// DERIVA, modo tripulação (projeto Firebase deriva-32857) — regras do Firestore, no mesmo desenho das salas do Comitê e dos Mosaicos Vila.
 // O "cérebro" da sala roda no aparelho do professor (dono da sala). Os alunos nunca leem o estado
 // completo: cada um lê só a própria visão; o telão lê só a visão pública.
 service cloud.firestore {
@@ -12,8 +12,6 @@ service cloud.firestore {
         && request.auth.token.email_verified == true
         && request.auth.token.email in get(/databases/$(database)/documents/config/mestres).data.emails;
     }
-    function sala(c) { return get(/databases/$(database)/documents/salas/$(c)).data; }
-    function dono(c) { return signed() && sala(c).dono == request.auth.uid; }
     function minha(d) { return d == null || d.data.uid == request.auth.uid; }
 
     // lista de mestres: editada só pelo console; cada mestre consegue conferir que está nela
@@ -29,62 +27,108 @@ service cloud.firestore {
       allow delete: if mestre();
     }
 
-    match /salas/{c} {
-      allow get: if signed();
-      allow list: if false;
-      allow create: if mestre() && c.matches('[A-Z0-9]{5}') && request.resource.data.dono == request.auth.uid;
-      allow update: if dono(c) && request.resource.data.dono == resource.data.dono;
-      allow delete: if dono(c);
+    // Limpeza no acesso de quem abriu a sala. O servidor verifica a hora.
+    function expirouSala(d) {
+      let limite = request.time - duration.value(1, 'h');
+      let criada = d.get('criadaEm', d.get('em', request.time));
+      return criada is timestamp && criada < limite
+        && d.get('atividadeEm', criada) < limite
+        && d.get('anfitriao', {}).get('em', criada) < limite;
+    }
+    function transicaoLimpeza(autorizado) {
+      let antes = resource.data;
+      let depois = request.resource.data;
+      let campos = depois.diff(antes).affectedKeys();
+      return !campos.hasAny(['criadaEm', 'dono', 'jogo'])
+        && (!campos.hasAny(['atividadeEm']) || depois.atividadeEm == request.time)
+        && (!('limpandoEm' in antes)
+          ? (!('limpandoEm' in depois)
+            || (autorizado && campos.hasOnly(['limpandoEm'])
+              && depois.limpandoEm == request.time && expirouSala(antes)))
+          : (autorizado && !('limpandoEm' in depois)
+            && campos.hasOnly(['limpandoEm','atividadeEm']) && depois.atividadeEm == request.time));
+    }
+
+    // Cada atividade mantém sua coleção. O nome anterior continua legível para a transição.
+    function mapaJogo() {
+      return {
+        'salas-ion-race': 'ion-race',
+        'salas-chaveamento-muscular': 'chaveamento-muscular',
+        'salas-var-coracao': 'var-coracao',
+        'salas-var-folego': 'var-folego',
+        'salas-osteon': 'osteon-construa-osso-v2',
+        'salas-deriva': 'deriva-tripulacao'
+      };
+    }
+    function aceitaJogo(g) { return g == 'salas' || g in mapaJogo(); }
+    function sala(grupoJogo, c) { return get(/databases/$(database)/documents/$(grupoJogo)/$(c)).data; }
+    function dono(grupoJogo, c) { return signed() && sala(grupoJogo, c).dono == request.auth.uid; }
+    match /{grupoJogo}/{c} {
+      allow get: if aceitaJogo(grupoJogo) && signed();
+      allow list: if aceitaJogo(grupoJogo) && mestre() && resource.data.dono == request.auth.uid && request.query.limit <= 25;
+      allow create: if aceitaJogo(grupoJogo) && (grupoJogo == 'salas' || mapaJogo()[grupoJogo] == request.resource.data.jogo)
+        && mestre() && c.matches('[A-Z0-9]{5}') && request.resource.data.dono == request.auth.uid
+        && !('limpandoEm' in request.resource.data)
+        && request.resource.data.get('atividadeEm', request.time) == request.time;
+      allow update: if aceitaJogo(grupoJogo) && dono(grupoJogo, c) && request.resource.data.dono == resource.data.dono
+        && transicaoLimpeza(mestre());
+      allow delete: if aceitaJogo(grupoJogo) && dono(grupoJogo, c);
 
       // memória da sala (estado completo, fichas, votos…): só o dono
-      match /kv/{k} { allow read, write: if dono(c); }
+      match /kv/{k} { allow read, delete: if aceitaJogo(grupoJogo) && dono(grupoJogo, c);
+        allow create, update: if aceitaJogo(grupoJogo) && dono(grupoJogo, c) && !('limpandoEm' in sala(grupoJogo, c)); }
 
       // visão pública do telão
       match /pub/{x} {
-        allow get: if signed();
-        allow write: if dono(c);
+        allow get: if aceitaJogo(grupoJogo) && signed();
+        allow list, delete: if aceitaJogo(grupoJogo) && dono(grupoJogo, c);
+        allow create, update: if aceitaJogo(grupoJogo) && dono(grupoJogo, c) && !('limpandoEm' in sala(grupoJogo, c));
       }
 
       // visão de cada aluno: só o aparelho dele lê
       match /visoes/{aluno} {
-        allow get: if signed() && minha(resource);
-        allow write: if dono(c);
+        allow get: if aceitaJogo(grupoJogo) && signed() && minha(resource);
+        allow list, delete: if aceitaJogo(grupoJogo) && dono(grupoJogo, c);
+        allow create, update: if aceitaJogo(grupoJogo) && dono(grupoJogo, c) && !('limpandoEm' in sala(grupoJogo, c));
       }
 
       // pedidos dos alunos (entrar, ações): cada um cria os seus; o dono processa e apaga
       match /pedidos/{p} {
-        allow create: if signed()
-          && exists(/databases/$(database)/documents/salas/$(c))
+        allow create: if aceitaJogo(grupoJogo) && signed()
+          && exists(/databases/$(database)/documents/$(grupoJogo)/$(c)) && !('limpandoEm' in sala(grupoJogo, c))
           && request.resource.data.keys().hasOnly(['uid', 'tipo', 'j', 'em'])
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.tipo in ['entrar', 'aluno']
           && request.resource.data.j is string && request.resource.data.j.size() < 20000
           && request.resource.data.em == request.time;
-        allow read, delete: if dono(c);
+        allow read, delete: if aceitaJogo(grupoJogo) && dono(grupoJogo, c);
       }
 
       // resposta à entrada na sala: só quem pediu lê
       match /respostas/{p} {
-        allow get: if signed() && minha(resource);
-        allow write: if dono(c);
+        allow get: if aceitaJogo(grupoJogo) && signed() && minha(resource);
+        allow list, delete: if aceitaJogo(grupoJogo) && dono(grupoJogo, c);
+        allow create, update: if aceitaJogo(grupoJogo) && dono(grupoJogo, c) && !('limpandoEm' in sala(grupoJogo, c));
       }
 
       // o telão avisa que está ligado
       match /presenca/{x} {
-        allow get: if dono(c);
-        allow create, update: if signed() && exists(/databases/$(database)/documents/salas/$(c))
+        allow get, list: if aceitaJogo(grupoJogo) && dono(grupoJogo, c);
+        allow create, update: if aceitaJogo(grupoJogo) && signed() && exists(/databases/$(database)/documents/$(grupoJogo)/$(c)) && !('limpandoEm' in sala(grupoJogo, c))
           && request.resource.data.keys().hasOnly(['em']) && request.resource.data.em == request.time;
-        allow delete: if dono(c);
+        allow delete: if aceitaJogo(grupoJogo) && dono(grupoJogo, c);
       }
     }
 
-    // Edição Ética Interativa. As salas originais continuam no bloco acima.
+    // Regras aditivas da edição Ética Interativa.
     function mestreEtica() {
       return signed()
         && request.auth.token.firebase.sign_in_provider == 'google.com'
         && request.auth.token.email_verified == true
         && request.auth.token.email in get(/databases/$(database)/documents/config/etica-mestres).data.emails;
     }
+    function salaEtica(c) { return get(/databases/$(database)/documents/salasEtica/$(c)).data; }
+    function donoEtica(c) { return signed() && salaEtica(c).dono == request.auth.uid; }
     match /config/etica-mestres {
       allow get: if signed() && request.auth.token.email in resource.data.emails;
       allow list, write: if false;
@@ -94,34 +138,39 @@ service cloud.firestore {
       allow create, update: if mestreEtica() && request.resource.data.j is string && request.resource.data.j.size() < 900000;
       allow delete: if mestreEtica();
     }
-    function salaEtica(c) { return get(/databases/$(database)/documents/salasEtica/$(c)).data; }
-    function donoEtica(c) { return signed() && salaEtica(c).dono == request.auth.uid; }
+
     match /salasEtica/{c} {
       allow get: if signed();
-      allow list: if false;
-      allow create: if mestreEtica() && c.matches('[A-Z0-9]{5}') && request.resource.data.dono == request.auth.uid;
-      allow update: if donoEtica(c) && request.resource.data.dono == resource.data.dono;
+      allow list: if mestreEtica() && resource.data.dono == request.auth.uid && request.query.limit <= 25;
+      allow create: if mestreEtica() && c.matches('[A-Z0-9]{5}') && request.resource.data.dono == request.auth.uid
+        && !('limpandoEm' in request.resource.data)
+        && request.resource.data.get('atividadeEm', request.time) == request.time;
+      allow update: if donoEtica(c) && request.resource.data.dono == resource.data.dono
+        && transicaoLimpeza(mestreEtica());
       allow delete: if donoEtica(c);
 
       // memória da sala (estado completo, fichas, votos…): só o dono
-      match /kv/{k} { allow read, write: if donoEtica(c); }
+      match /kv/{k} { allow read, delete: if donoEtica(c);
+        allow create, update: if donoEtica(c) && !('limpandoEm' in salaEtica(c)); }
 
       // visão pública do telão
       match /pub/{x} {
         allow get: if signed();
-        allow write: if donoEtica(c);
+        allow list, delete: if donoEtica(c);
+        allow create, update: if donoEtica(c) && !('limpandoEm' in salaEtica(c));
       }
 
       // visão de cada aluno: só o aparelho dele lê
       match /visoes/{aluno} {
         allow get: if signed() && minha(resource);
-        allow write: if donoEtica(c);
+        allow list, delete: if donoEtica(c);
+        allow create, update: if donoEtica(c) && !('limpandoEm' in salaEtica(c));
       }
 
       // pedidos dos alunos (entrar, ações): cada um cria os seus; o dono processa e apaga
       match /pedidos/{p} {
         allow create: if signed()
-          && exists(/databases/$(database)/documents/salasEtica/$(c))
+          && exists(/databases/$(database)/documents/salasEtica/$(c)) && !('limpandoEm' in salaEtica(c))
           && request.resource.data.keys().hasOnly(['uid', 'tipo', 'j', 'em'])
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.tipo in ['entrar', 'aluno']
@@ -133,16 +182,220 @@ service cloud.firestore {
       // resposta à entrada na sala: só quem pediu lê
       match /respostas/{p} {
         allow get: if signed() && minha(resource);
-        allow write: if donoEtica(c);
+        allow list, delete: if donoEtica(c);
+        allow create, update: if donoEtica(c) && !('limpandoEm' in salaEtica(c));
       }
 
       // o telão avisa que está ligado
       match /presenca/{x} {
-        allow get: if donoEtica(c);
-        allow create, update: if signed() && exists(/databases/$(database)/documents/salasEtica/$(c))
+        allow get, list: if donoEtica(c);
+        allow create, update: if signed() && exists(/databases/$(database)/documents/salasEtica/$(c)) && !('limpandoEm' in salaEtica(c))
           && request.resource.data.keys().hasOnly(['em']) && request.resource.data.em == request.time;
         allow delete: if donoEtica(c);
       }
     }
+    // BEGIN SISTEMAS EM CORRIDA
+
+    // Sistemas em Corrida: propriedades privadas não integram as projeções.
+    function corridaSigned() {return request.auth != null;}
+    function corridaCode(c) {return c.matches('^[A-Z0-9]{4}$');}
+    function corridaIsLocalGroup(g) {return g in ['sensores','centro','coracao','resp','renal','endo','musculo','pele'];}
+    function corridaExact(d, fields) {return d.keys().hasAll(fields) && d.keys().hasOnly(fields);}
+    function corridaRange(v, lo, hi) {return v is number && v >= lo && v <= hi;}
+    function corridaControls(g,d) {
+      return d is map && (
+        (g=='sensores' && corridaExact(d,['ganho']) && corridaRange(d.ganho,0.4,1.6)) ||
+        (g=='centro' && corridaExact(d,['sns','psns']) && corridaRange(d.sns,0,100) && corridaRange(d.psns,0,100)) ||
+        (g=='coracao' && corridaExact(d,['fc','vs','tonus']) && corridaRange(d.fc,40,200) && corridaRange(d.vs,30,110) && corridaRange(d.tonus,0,100)) ||
+        (g=='resp' && corridaExact(d,['fr','vc']) && corridaRange(d.fr,8,52) && corridaRange(d.vc,0.35,2.6)) ||
+        (g=='renal' && corridaExact(d,['filtracao','reabsorcao']) && corridaRange(d.filtracao,0.4,1.6) && corridaRange(d.reabsorcao,0.4,1.5)) ||
+        (g=='endo' && corridaExact(d,['adrenalina','noradrenalina','cortisol','insulina','adh','aldo']) && corridaRange(d.adrenalina,0,100) && corridaRange(d.noradrenalina,0,100) && corridaRange(d.cortisol,0,100) && corridaRange(d.insulina,0,100) && corridaRange(d.adh,0,100) && corridaRange(d.aldo,0,100)) ||
+        (g=='musculo' && corridaExact(d,['passada','forca']) && corridaRange(d.passada,0.8,2.2) && corridaRange(d.forca,0,100)) ||
+        (g=='pele' && corridaExact(d,['suor','vaso']) && corridaRange(d.suor,0,100) && corridaRange(d.vaso,0,100))
+      );
+    }
+
+    function corridaGoogle() {
+      return corridaSigned() && request.auth.token.firebase.sign_in_provider=='google.com' && request.auth.token.email_verified==true;
+    }
+    function corridaEmail() {return request.auth.token.email.trim().lower();}
+    function corridaValidEmail() {
+      return request.auth.token.email is string && request.auth.token.email.size()<=254 &&
+        corridaEmail().matches('^[^/@ ]+@[^/@ ]+[.][^/@ ]+$');
+    }
+    function corridaMasterPath() {
+      let key = corridaEmail();
+      return /databases/$(database)/documents/config/corrida-mestres/usuarios/$(key);
+    }
+    match /config/corrida-mestres/usuarios/{email} {
+      allow get: if corridaGoogle() && corridaValidEmail() && corridaEmail()==email;
+    }
+    function corridaAdmin() {
+      return corridaGoogle() && corridaValidEmail() && exists(corridaMasterPath()) &&
+        get(corridaMasterPath()).data.enabled==true;
+    }
+    function corridaRoom(c) {
+      return get(/databases/$(database)/documents/salasCorrida/$(c)).data;
+    }
+    function corridaActive(d) {return d.expiresAt > request.time && !d.closed && !('limpandoEm' in d);}
+    function corridaTitular(d) {return corridaAdmin() && d.hostUid == request.auth.uid;}
+    function corridaLimpeza() {
+      let d = resource.data;
+      let n = request.resource.data;
+      let mudou = n.diff(d).affectedKeys();
+      return corridaTitular(d) && (!('limpandoEm' in d)
+        ? ((mudou.hasOnly(['atividadeEm']) && !d.closed && n.atividadeEm == request.time)
+          || (mudou.hasOnly(['limpandoEm']) && n.limpandoEm == request.time
+             && d.get('atividadeEm', d.createdAt) < request.time - duration.value(1,'h')))
+        : (mudou.hasOnly(['limpandoEm', 'atividadeEm']) && !('limpandoEm' in n) && n.atividadeEm == request.time));
+    }
+    function corridaHost(c) {return corridaSigned() && corridaRoom(c).hostUid==request.auth.uid && corridaActive(corridaRoom(c));}
+    function corridaHostAfter(c) {
+      let data = getAfter(/databases/$(database)/documents/salasCorrida/$(c)).data;
+      return corridaSigned() && data.hostUid==request.auth.uid && corridaActive(data);
+    }
+    function corridaRoomValid(d) {
+      return d.keys().hasOnly(['hostUid','createdAt','expiresAt','closed','atividadeEm']) &&
+        d.get('atividadeEm',request.time) is timestamp &&
+        d.hostUid is string && d.hostUid.size() > 0 && d.hostUid.size() <= 128 &&
+        d.createdAt is timestamp && d.expiresAt is timestamp && d.expiresAt > request.time &&
+        d.expiresAt <= d.createdAt + duration.value(8,'h') && d.closed is bool;
+    }
+    function corridaMember(c) {return get(/databases/$(database)/documents/salasCorrida/$(c)/members/$(request.auth.uid)).data;}
+    function corridaMemberAfter(c) {return getAfter(/databases/$(database)/documents/salasCorrida/$(c)/members/$(request.auth.uid)).data;}
+    function corridaEnrolled(c) {
+      return corridaSigned() && corridaActive(corridaRoom(c)) &&
+        corridaMember(c).role in ['aluno','telao'];
+    }
+    function corridaMemberValid(d) {
+      return corridaExact(d,['role','group','joinedAt','generation']) && d.role in ['aluno','telao'] &&
+        ((d.group==null && d.generation==null) ||
+          (d.role=='aluno' && corridaIsLocalGroup(d.group) && corridaGeneration(d.generation))) &&
+        d.joinedAt is timestamp;
+    }
+    function corridaClaim(c,g) {
+      let p = /databases/$(database)/documents/salasCorrida/$(c)/claims/$(g);
+      return exists(p) ? get(p).data : null;
+    }
+    function corridaClaimAfter(c,g) {
+      let p = /databases/$(database)/documents/salasCorrida/$(c)/claims/$(g);
+      return existsAfter(p) ? getAfter(p).data : null;
+    }
+    function corridaFresh(d) {return d.seenAt + duration.value(12,'s') > request.time;}
+    function corridaGeneration(value) {
+      return value is string && value.matches('^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$');
+    }
+    function corridaClaimValid(g,d) {
+      return corridaExact(d,['uid','seenAt','blocked','values','generation']) && d.uid is string &&
+        d.uid.size()>0 && d.uid.size()<=128 && d.seenAt==request.time && d.blocked is bool && corridaGeneration(d.generation) && corridaControls(g,d.values);
+    }
+    function corridaOwnClaim(d) {
+      return d!=null && d.uid==request.auth.uid && !d.blocked && corridaFresh(d);
+    }
+    function corridaClaimEligible(c,g,d) {
+      return corridaSigned() && corridaActive(corridaRoom(c)) && !d.blocked && d.uid==request.auth.uid &&
+        corridaMemberAfter(c).role=='aluno' && corridaMemberAfter(c).group==g &&
+        corridaMemberAfter(c).generation==d.generation && corridaMember(c).generation!=d.generation;
+    }
+    function corridaRenew(c,d,prior) {
+      return corridaSigned() && corridaActive(corridaRoom(c)) &&
+        !d.blocked && !prior.blocked && corridaFresh(prior) &&
+        d.uid==request.auth.uid && d.uid==prior.uid && d.generation==prior.generation;
+    }
+    function corridaProjection(d,max) {
+      return corridaExact(d,['j','revision']) && d.j is string && d.j.size()>1 && d.j.size()<=max &&
+        d.revision is int && d.revision >= 0 && d.revision < 1000000;
+    }
+    function corridaBallotValid(d) {
+      return corridaExact(d,['epoch','open']) && d.epoch is int && d.epoch>=0 && d.epoch <= 1000 && d.open is bool;
+    }
+    function corridaVoteValid(d) {
+      return corridaExact(d,['uid','epoch','provaId','ritmo','generation']) && d.uid==request.auth.uid && corridaGeneration(d.generation) &&
+        d.epoch is int && d.epoch>=1 && d.epoch<=1000 &&
+        d.provaId in ['5k','10k','meia','maratona'] && corridaRange(d.ritmo,6,16);
+    }
+    function corridaVoteOpen(c,epoch) {
+      let b=get(/databases/$(database)/documents/salasCorrida/$(c)/ballot/current).data;
+      return b.open && b.epoch==epoch;
+    }
+    function corridaActiveGroup(c,g) {
+      return corridaSigned() && corridaIsLocalGroup(g) && corridaActive(corridaRoom(c)) &&
+        corridaOwnClaim(corridaClaim(c,g));
+    }
+    match /salasCorrida/{c} {
+      allow get: if corridaSigned() && resource.data.hostUid==request.auth.uid;
+      allow create: if corridaCode(c) && corridaAdmin() && corridaRoomValid(request.resource.data) &&
+        request.resource.data.hostUid==request.auth.uid && request.resource.data.createdAt==request.time &&
+        request.resource.data.get('atividadeEm',request.time)==request.time &&
+        !request.resource.data.closed;
+      allow update: if corridaSigned() && resource.data.hostUid==request.auth.uid &&
+        corridaActive(resource.data) && corridaRoomValid(request.resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closed']) && request.resource.data.closed;
+      allow list: if corridaTitular(resource.data) && request.query.limit <= 25;
+      allow update: if corridaLimpeza();
+      allow delete: if corridaTitular(resource.data) && 'limpandoEm' in resource.data;
+      match /{grupo}/{registro} {
+        function parte() {return grupo in ['members','claims','views','groups','ballot','votes'];}
+        allow list: if parte() && corridaTitular(corridaRoom(c)) && request.query.limit <= 100;
+        allow delete: if parte() && corridaTitular(corridaRoom(c)) && 'limpandoEm' in corridaRoom(c);
+      }
+      match /members/{uid} {
+        allow get: if corridaSigned() && uid==request.auth.uid || corridaHost(c);
+        allow create: if corridaSigned() && uid==request.auth.uid && corridaActive(corridaRoom(c)) &&
+          corridaMemberValid(request.resource.data) && request.resource.data.joinedAt==request.time &&
+          request.resource.data.group==null;
+        allow update: if corridaSigned() && uid==request.auth.uid && corridaActive(corridaRoom(c)) &&
+          corridaMemberValid(request.resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['group','generation']) &&
+          resource.data.role=='aluno' &&
+          (resource.data.group==null || !corridaOwnClaim(corridaClaim(c,resource.data.group)) ||
+            !corridaOwnClaim(corridaClaimAfter(c,resource.data.group))) &&
+          (request.resource.data.group==null ||
+            (corridaOwnClaim(corridaClaimAfter(c,request.resource.data.group)) &&
+              corridaClaimAfter(c,request.resource.data.group).generation==request.resource.data.generation));
+      }
+      match /claims/{g} {
+        allow get: if corridaHost(c) || (corridaEnrolled(c) && corridaMember(c).group==g &&
+          (resource == null || resource.data.uid==request.auth.uid));
+        allow create: if corridaIsLocalGroup(g) && corridaClaimValid(g,request.resource.data) &&
+          ((corridaHostAfter(c) && request.resource.data.blocked && request.resource.data.uid==request.auth.uid) ||
+            corridaClaimEligible(c,g,request.resource.data));
+        allow update: if corridaIsLocalGroup(g) && corridaClaimValid(g,request.resource.data) &&
+          ((corridaHost(c) && request.resource.data.blocked && request.resource.data.uid==request.auth.uid) ||
+            corridaRenew(c,request.resource.data,resource.data) ||
+            (corridaClaimEligible(c,g,request.resource.data) && !resource.data.blocked &&
+             !corridaFresh(resource.data) && request.resource.data.generation!=resource.data.generation));
+        allow delete: if corridaHost(c) || (corridaActiveGroup(c,g));
+      }
+      match /views/display {
+        allow get: if corridaHost(c) || corridaEnrolled(c);
+        allow create, update: if corridaHostAfter(c) && corridaProjection(request.resource.data,12000);
+      }
+      match /views/mesa {
+        allow get: if corridaHost(c);
+        allow create, update: if corridaHostAfter(c) && corridaProjection(request.resource.data,80000);
+      }
+      match /groups/{g} {
+        allow get: if corridaHost(c) || corridaActiveGroup(c,g);
+        allow create, update: if corridaIsLocalGroup(g) && corridaHostAfter(c) && corridaProjection(request.resource.data,12000);
+      }
+      match /ballot/current {
+        allow get: if corridaHost(c) || corridaEnrolled(c);
+        allow create: if corridaHostAfter(c) && corridaBallotValid(request.resource.data) &&
+          request.resource.data.epoch==0 && !request.resource.data.open;
+        allow update: if corridaHost(c) && corridaBallotValid(request.resource.data) &&
+          ((request.resource.data.open && request.resource.data.epoch==resource.data.epoch+1) ||
+            (!request.resource.data.open && resource.data.open && request.resource.data.epoch==resource.data.epoch));
+      }
+      match /votes/{g} {
+        allow get: if corridaHost(c) || (corridaActiveGroup(c,g) &&
+          (resource == null || (resource.data.uid==request.auth.uid &&
+            resource.data.generation==corridaClaim(c,g).generation)));
+        allow create, update: if corridaIsLocalGroup(g) && corridaActiveGroup(c,g) &&
+          corridaVoteValid(request.resource.data) && corridaVoteOpen(c,request.resource.data.epoch) &&
+          request.resource.data.generation==corridaClaim(c,g).generation;
+      }
+    }
+    // END SISTEMAS EM CORRIDA
   }
 }

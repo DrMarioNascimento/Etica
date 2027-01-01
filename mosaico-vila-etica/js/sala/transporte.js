@@ -1,3 +1,4 @@
+import { criarColecoes } from './colecoes.js'
 // Sala ao vivo, no mesmo desenho do Comitê de Ética: o "cérebro" do jogo roda no aparelho do professor;
 // alunos e telão só leem o que ele publica e mandam pedidos. Todos os Mosaicos Vila (Vila e Vila Ética, no LAB-RA e
 // no site de Ética) usam o MESMO projeto Firebase: mosaico-vila. Regras em lab-ra/mosaico-vila/firebase/firestore.rules;
@@ -37,10 +38,12 @@ async function bancoReal() {
   // long polling: redes de universidade e alguns roteadores bloqueiam o canal padrão do Firestore
   const db = fs.initializeFirestore(app, { experimentalAutoDetectLongPolling: true, ignoreUndefinedProperties: true });
   const auth = au.getAuth(app);
-  const ref = (caminho) => fs.doc(db, ...caminho.split('/'));
   const ehGoogle = (u) => !!(u && !u.isAnonymous && u.providerData.some((p) => p.providerId === 'google.com'));
+  const limpeza = criarColecoes(fs, db, 'salas-vila-etica', d => d.jogo === JOGO)
+  const ref = limpeza.ref
   return {
     real: true,
+    acompanhar: limpeza.acompanhar,
     async transacao(fn) {
       return fs.runTransaction(db, (t) => fn({
         async ler(c) { return (await t.get(ref(c))).data() ?? null },
@@ -50,9 +53,10 @@ async function bancoReal() {
       }))
     },
 
-    async identificar() {
+    async identificar(codigo) {
       await auth.authStateReady();
       if (!auth.currentUser) await au.signInAnonymously(auth);
+      await limpeza.preparar(codigo)
       return auth.currentUser.uid;
     },
     // abre a janela do Google direto no toque, sem await antes (o Safari do iPhone bloqueia a janela se houver)
@@ -64,11 +68,13 @@ async function bancoReal() {
     async sair() { await au.signOut(auth).catch(() => {}); },
     async ehMestre(email) {
       try {
-        const s = await fs.getDoc(ref('config/mestres'));
-        return (s.data()?.emails ?? []).map((e) => String(e).toLowerCase().trim()).includes(String(email || '').toLowerCase());
+        const s = await fs.getDocFromServer(ref('config/mestres'));
+        const autorizado = (s.data()?.emails ?? []).map((e) => String(e).toLowerCase().trim()).includes(String(email || '').toLowerCase())
+        if (autorizado) await limpeza.executar(auth.currentUser?.uid)
+        return autorizado;
       } catch { return false; }
     },
-    async ler(caminho) { const s = await fs.getDoc(ref(caminho)); return s.exists() ? s.data() : null; },
+    ler: limpeza.ler,
     async gravar(caminho, dados) { await fs.setDoc(ref(caminho), dados); },
     async criar(caminho, dados) {
       await fs.runTransaction(db, async (t) => {
@@ -78,11 +84,11 @@ async function bancoReal() {
     },
     async atualizar(caminho, dados) { await fs.updateDoc(ref(caminho), dados); },
     async apagar(caminho) { await fs.deleteDoc(ref(caminho)); },
-    async adicionar(colecao, dados) { const r = await fs.addDoc(fs.collection(db, ...colecao.split('/')), dados); return r.id; },
+    async adicionar(colecao, dados) { const r = await fs.addDoc(limpeza.colecao(colecao), dados); return r.id; },
     agora: () => fs.serverTimestamp(),
     ouvir(caminho, cb, erro) { return fs.onSnapshot(ref(caminho), (s) => cb(s.exists() ? s.data() : null), (e) => erro && erro(e)); },
     ouvirNovos(colecao, cb, erro) {
-      return fs.onSnapshot(fs.collection(db, ...colecao.split('/')), (s) => s.docChanges().forEach((m) => { if (m.type === 'added') cb(m.doc.id, m.doc.data()); }), (e) => erro && erro(e));
+      return fs.onSnapshot(limpeza.colecao(colecao), (s) => s.docChanges().forEach((m) => { if (m.type === 'added') cb(m.doc.id, m.doc.data()); }), (e) => erro && erro(e));
     }
   };
 }
@@ -149,7 +155,7 @@ export async function abrirSala(jogo, aoEntrar, aoAcao, opc = {}) {
   let codigo = null;
   for (let i = 0; i < 8; i++) { const c = gerarCodigo(); if (!(await b.ler('salas/' + c))) { codigo = c; break; } }
   if (!codigo) throw new Error('Não consegui um código livre. Tente de novo.');
-  await b.criar('salas/' + codigo, { dono: uid, jogo, info: JSON.stringify({ jogo, liberada, preparo: !liberada }), criadaEm: b.agora() });
+  await b.criar('salas/' + codigo, { dono: uid, jogo, info: JSON.stringify({ jogo, liberada, preparo: !liberada }), criadaEm: b.agora(), atividadeEm: b.agora() });
   return ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao);
 }
 
@@ -157,7 +163,7 @@ export async function retomarSala(codigo, aoEntrar, aoAcao) {
   const b = await conectar();
   const uid = await b.identificar();
   const s = await b.ler('salas/' + codigo);
-  if (!s || s.dono !== uid || s.jogo !== JOGO) throw new Error('Esta sala não é sua ou já não existe.');
+  if (!s || s.limpandoEm || s.dono !== uid || s.jogo !== JOGO) throw new Error('Esta sala não é sua ou já não existe.');
   return ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao);
 }
 
@@ -290,7 +296,7 @@ async function conduzir(b, codigo, uid, jogo, migracao, aplicar, sinal) {
             throw new Error('A fila mudou. Retome a sala.')
           }
           t.gravar(chave, { sessao, lote, revisao: anterior + 1, feitos: recentes })
-          if (confirmado.get('info') !== info) t.atualizar(base, { info })
+          t.atualizar(base, { info, atividadeEm: b.agora() })
           registros.forEach((d, k) => t.gravar(k, d))
           ids.forEach((id) => t.apagar(base + '/pedidos/' + id))
         })
@@ -339,7 +345,7 @@ async function conduzir(b, codigo, uid, jogo, migracao, aplicar, sinal) {
     const inicio = Date.now()
     const salvo = await b.transacao(async (t) => {
       const sala = await t.ler(base)
-      if (!sala || sala.dono !== uid || sala.jogo !== jogo) throw new Error('Sala indisponível.')
+      if (!sala || sala.limpandoEm || sala.dono !== uid || sala.jogo !== jogo) throw new Error('Sala indisponível.')
       const controle = await t.ler(chave)
       const mem = await t.ler(base + '/kv/memoria')
       const dados = mem ? JSON.parse(mem.j) : null
@@ -365,6 +371,7 @@ async function conduzir(b, codigo, uid, jogo, migracao, aplicar, sinal) {
       try { mapa = new Map(JSON.parse(localStorage.getItem(migracao + codigo) || '[]')) } catch {}
     }
     for (const [u, i] of mapa) observar(u, i)
+    if (b.acompanhar) desligar.push(b.acompanhar(codigo, uid))
     desligar.push(b.ouvir(chave, (v) => { if (v && v.sessao !== sessao) perder() }))
     desligar.push(b.ouvirNovos(base + '/pedidos', (id, p) => {
       if (!fila.has(id)) fila.set(id, p)
@@ -416,14 +423,14 @@ async function ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao) {
 export async function lerSala(codigo) {
   const b = await conectar(); await b.identificar();
   const s = await b.ler('salas/' + codigo);
-  if (!s) return null;
+  if (!s || s.limpandoEm) return null;
   let info = {}; try { info = JSON.parse(s.info || '{}'); } catch {}
   if ((s.jogo || info.jogo) !== JOGO) return null;
   return { jogo: JOGO, liberada: info.liberada !== false, preparo: info.preparo === true && info.liberada === false };
 }
 
 export async function ouvirEstado(codigo, cb, erro) {
-  const b = await conectar(); await b.identificar();
+  const b = await conectar(); await b.identificar(codigo);
   return b.ouvir(`salas/${codigo}/pub/estado`, (d) => { if (d && d.j) { try {
     const e = JSON.parse(d.j);
     etapas.set(codigo, chaveEtapa(e));
@@ -432,11 +439,11 @@ export async function ouvirEstado(codigo, cb, erro) {
 }
 
 export async function marcarPresencaTelao(codigo) {
-  const b = await conectar(); await b.identificar();
+  const b = await conectar(); await b.identificar(codigo);
   const f = () => b.gravar(`salas/${codigo}/presenca/telao`, { em: b.agora() }).catch(() => {});
   // Um recibo do próprio telão fornece a referência de horário na reconexão.
   const sincronizar = async () => {
-    const uid = await b.identificar();
+    const uid = await b.identificar(codigo);
     const inicio = Date.now();
     const id = await b.adicionar(`salas/${codigo}/pedidos`, { uid, tipo: 'aluno', j: '{"relogio":true}', em: b.agora() });
     let sair;
@@ -453,7 +460,7 @@ export async function marcarPresencaTelao(codigo) {
 }
 
 export async function entrarNaSala(codigo, nome, reassumir, emoji = '') {
-  const b = await conectar(); const uid = await b.identificar();
+  const b = await conectar(); const uid = await b.identificar(codigo);
   const info = await lerSala(codigo);
   if (!info) throw new Error('Sala não encontrada. Confira o código.');
   // Quem conduz valida a entrada depois de verificar o vínculo anterior; fechar novas entradas não bloqueia retorno.
@@ -472,7 +479,7 @@ export async function entrarNaSala(codigo, nome, reassumir, emoji = '') {
 
 // R43: o celular de cada pessoa avisa que a tela está aberta (o professor vê "sem sinal" depois de 60 s)
 export async function marcarPresencaAluno(codigo) {
-  const b = await conectar(); const uid = await b.identificar();
+  const b = await conectar(); const uid = await b.identificar(codigo);
   const f = () => { if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return; b.gravar(`salas/${codigo}/presenca/${uid}`, { em: b.agora() }).catch(() => {}); };
   f(); document.addEventListener('visibilitychange', f);
   return setInterval(f, 20000);
@@ -480,7 +487,7 @@ export async function marcarPresencaAluno(codigo) {
 
 export async function enviarAcao(codigo, a) {
   const etapa = etapas.get(codigo);
-  const b = await conectar(); const uid = await b.identificar();
+  const b = await conectar(); const uid = await b.identificar(codigo);
   await b.adicionar(`salas/${codigo}/pedidos`, { uid, tipo: 'aluno', j: JSON.stringify({ a, etapa }), em: b.agora() });
 }
 

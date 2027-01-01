@@ -1,3 +1,4 @@
+import { criarLimpeza } from './inatividade.js'
 // Sala ao vivo do modo tripulação, no mesmo desenho das salas do Comitê e dos Mosaicos Vila:
 // o "cérebro" da sala roda no aparelho do professor; participantes e telão só leem o que ele publica
 // e mandam pedidos. Esta edição usa a coleção salasEtica, distinta da coleção salas do Lab RA.
@@ -32,6 +33,7 @@ interface Lote {
   apagar(c: string): void
 }
 export interface Banco {
+  acompanhar?(codigo: string, uid: string): () => void
   transacao<T>(fn: (t: Lote) => Promise<T>): Promise<T>
   real: boolean
   identificar(): Promise<string>
@@ -75,8 +77,10 @@ async function bancoReal(): Promise<Banco> {
   const ref = (caminho: string) => fs.doc(db, ...caminhoDaEdicao(caminho))
   const ehGoogle = (u: import('firebase/auth').User | null) =>
     !!(u && !u.isAnonymous && u.providerData.some((p) => p.providerId === 'google.com'))
+  const limpeza = criarLimpeza(fs, db, 'salasEtica', (d: Dados) => d.jogo === 'deriva-tripulacao')
   return {
     real: true,
+    acompanhar: limpeza.acompanhar,
     async transacao(fn) {
       return fs.runTransaction(db, (t) => fn({
         async ler(c) { return (await t.get(ref(c))).data() ?? null },
@@ -109,9 +113,11 @@ async function bancoReal(): Promise<Banco> {
     },
     async ehMestre(email) {
       try {
-        const s = await fs.getDoc(ref('config/mestres'))
+        const s = await fs.getDocFromServer(ref('config/mestres'))
         const lista = (s.data()?.emails ?? []) as string[]
-        return lista.map((e) => String(e).toLowerCase().trim()).includes(String(email || '').toLowerCase())
+        const autorizado = lista.map((e) => String(e).toLowerCase().trim()).includes(String(email || '').toLowerCase())
+        if (autorizado) await limpeza.executar(auth.currentUser?.uid)
+        return autorizado
       } catch {
         return false
       }
@@ -304,7 +310,7 @@ export async function abrirSala(jogo: string, aoEntrar: AoEntrar, aoAcao: AoAcao
     }
   }
   if (!codigo) throw new Error('Não consegui um código livre. Tente de novo.')
-  await b.criar('salas/' + codigo, { dono: uid, jogo, info: JSON.stringify({ jogo, liberada }), criadaEm: b.agora() })
+  await b.criar('salas/' + codigo, { dono: uid, jogo, info: JSON.stringify({ jogo, liberada }), criadaEm: b.agora(), atividadeEm: b.agora() })
   return ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao, aoPing)
 }
 
@@ -312,7 +318,7 @@ export async function retomarSala(codigo: string, aoEntrar: AoEntrar, aoAcao: Ao
   const b = await conectar()
   const uid = await b.identificar()
   const s = await b.ler('salas/' + codigo)
-  if (!s || s.dono !== uid || s.jogo !== 'deriva-tripulacao') throw new Error('Esta sala não é sua ou já não existe.')
+  if (!s || s.limpandoEm || s.dono !== uid || s.jogo !== 'deriva-tripulacao') throw new Error('Esta sala não é sua ou já não existe.')
   return ligarAnfitriao(b, codigo, uid, aoEntrar, aoAcao, aoPing)
 }
 
@@ -445,7 +451,7 @@ async function conduzir(b: Banco, codigo: string, uid: string, jogo: string, mig
             throw new Error('A fila mudou. Retome a sala.')
           }
           t.gravar(chave, { sessao, lote, revisao: anterior + 1, feitos: recentes })
-          if (confirmado.get('info') !== info) t.atualizar(base, { info })
+          t.atualizar(base, { info, atividadeEm: b.agora() })
           registros.forEach((d, k) => t.gravar(k, d))
           ids.forEach((id) => t.apagar(base + '/pedidos/' + id))
         })
@@ -494,7 +500,7 @@ async function conduzir(b: Banco, codigo: string, uid: string, jogo: string, mig
     const inicio = Date.now()
     const salvo = await b.transacao(async (t) => {
       const sala = await t.ler(base)
-      if (!sala || sala.dono !== uid || sala.jogo !== jogo) throw new Error('Sala indisponível.')
+      if (!sala || sala.limpandoEm || sala.dono !== uid || sala.jogo !== jogo) throw new Error('Sala indisponível.')
       const controle = await t.ler(chave)
       const mem = await t.ler(base + '/kv/memoria')
       const dados = mem ? JSON.parse(mem.j) : null
@@ -520,6 +526,7 @@ async function conduzir(b: Banco, codigo: string, uid: string, jogo: string, mig
       try { mapa = new Map(JSON.parse(localStorage.getItem(migracao + codigo) || '[]')) } catch {}
     }
     for (const [u, i] of mapa) observar(u, i)
+    if (b.acompanhar) desligar.push(b.acompanhar(codigo, uid))
     desligar.push(b.ouvir(chave, (v) => { if (v && v.sessao !== sessao) perder() }))
     desligar.push(b.ouvirNovos(base + '/pedidos', (id, p) => {
       if (!fila.has(id)) fila.set(id, p)
